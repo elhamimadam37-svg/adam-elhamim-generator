@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Générateur AutoLISP - AutoCAD 2024</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131b31;
+      --panel-2: #192340;
+      --text: #eef3ff;
+      --muted: #9fb0d4;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --border: #2a3961;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 16px; }
+    .top {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    .tab.active { background: var(--accent); color: #061224; border-color: var(--accent); }
+    .grid { display: grid; grid-template-columns: 420px 1fr; gap: 16px; }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      display: grid; gap: 12px; align-content: start;
+    }
+    .sec { font-size: 13px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 13px;
+    }
+    .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .chk {
+      display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text);
+      background: var(--panel-2); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .chk input { width: auto; margin: 0; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    button.btn {
+      border: none; border-radius: 8px; padding: 10px 14px; font-weight: 700; cursor: pointer; font-size: 13px;
+    }
+    .btn-primary { background: var(--accent-2); color: #052010; }
+    .btn-sec { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .preview-box {
+      background: #070b14; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; min-height: 360px; display: flex; align-items: center; justify-content: center;
+    }
+    svg { width: 100%; height: 380px; }
+    textarea {
+      width: 100%; min-height: 340px; resize: vertical; border-radius: 10px;
+      border: 1px solid var(--border); background: #070b14; color: #cde7ff;
+      padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
+    }
+    .hide { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Générateur AutoLISP — AutoCAD 2024</h1>
+        <div class="sub">دخل المعلومات اللي بغيتي، واللي ما بغيتيش طفيها، وخود الكود .lsp لـ APPLOAD</div>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-mode="FOND">Plan de Fondation</button>
+        <button class="tab" data-mode="R1">Coffrage R+1</button>
+        <button class="tab" data-mode="R2">Coffrage R+2</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="sec">1. Constantes & Axes</div>
+        <div class="row2">
+          <label>Distances X (m)
+            <input id="dx" value="3.20, 4.60" />
+          </label>
+          <label>Distances Y (m)
+            <input id="dy" value="3.60, 2.35, 3.85" />
+          </label>
+        </div>
+        <div class="row2">
+          <label>Commande LISP
+            <input id="cmdName" value="PLANAUTO" />
+          </label>
+          <label>DIMDEC / LTSCALE
+            <div class="row2">
+              <input id="dimdec" type="number" value="2" min="0" max="4" />
+              <input id="ltscale" type="number" step="0.1" value="0.5" />
+            </div>
+          </label>
+        </div>
+
+        <div class="sec">2. Poteaux (b × h)</div>
+        <div class="row2">
+          <label>Largeur b (m)<input id="potB" type="number" step="0.05" value="0.25" /></label>
+          <label>Épaisseur h (m)<input id="potH" type="number" step="0.05" value="0.25" /></label>
+        </div>
+
+        <div id="fondBox" style="display:grid; gap:10px;">
+          <div class="sec">3. Fondation (Semelles / CH / LG)</div>
+          <div class="row2">
+            <label>Semelle largeur (m)<input id="semW" type="number" step="0.05" value="1.20" /></label>
+            <label>Semelle longueur (m)<input id="semL" type="number" step="0.05" value="1.20" /></label>
+          </div>
+          <div class="row2">
+            <label>Décalage bords (m)<input id="decalage" type="number" step="0.05" value="0.45" /></label>
+            <label>CH (m) / LG (m)
+              <div class="row2">
+                <input id="chW" type="number" step="0.05" value="0.40" />
+                <input id="lgW" type="number" step="0.05" value="0.20" />
+              </div>
+            </label>
+          </div>
+          <div class="checks">
+            <label class="chk"><input id="edgeEx" type="checkbox" checked /> Semelles excentrées</label>
+            <label class="chk"><input id="vep" type="checkbox" checked /> Ligne VEP</label>
+          </div>
+        </div>
+
+        <div id="coffBox" class="hide" style="display:grid; gap:10px;">
+          <div class="sec">3. Coffrage (Poutres / Dalle / Trémie)</div>
+          <div class="row2">
+            <label>Poutre rive (m)<input id="poutreExt" type="number" step="0.05" value="0.30" /></label>
+            <label>Poutre int. (m)<input id="poutreInt" type="number" step="0.05" value="0.20" /></label>
+          </div>
+          <div class="row2">
+            <label>Ép. Dalle (m)<input id="dalleH" type="number" step="0.01" value="0.20" /></label>
+            <label>Trémie (ex: 1.2,2.4)<input id="tremie" value="1.2, 2.4" /></label>
+          </div>
+        </div>
+
+        <div class="sec">4. Options communes</div>
+        <div class="checks">
+          <label class="chk"><input id="axes" type="checkbox" checked /> Axes + Bulles</label>
+          <label class="chk"><input id="tags" type="checkbox" checked /> Textes / Tags</label>
+          <label class="chk"><input id="dims" type="checkbox" checked /> Cotations</label>
+          <label class="chk"><input id="solid" type="checkbox" checked /> Poteaux SOLID</label>
+        </div>
+
+        <div class="btns">
+          <button class="btn btn-primary" id="btnDownload">Télécharger .lsp</button>
+          <button class="btn btn-sec" id="btnCopy">Copier LISP</button>
+        </div>
+      </div>
+
+      <div style="display:grid; gap:16px;">
+        <div class="card">
+          <div class="sec">Aperçu 2D</div>
+          <div class="preview-box">
+            <svg id="svg" viewBox="0 0 800 420"></svg>
+          </div>
+        </div>
+        <div class="card">
+          <div class="sec">Code AutoLISP généré</div>
+          <textarea id="out" spellcheck="false"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let mode = "FOND";
+
+    const parseList = txt => txt.split(/[,;\s]+/).map(v => parseFloat(v.replace(",", "."))).filter(n => !Number.isNaN(n) && n > 0);
+    const cumCoords = list => {
+      const arr = [0];
+      let s = 0;
+      for (const d of list) { s += d; arr.push(+s.toFixed(4)); }
+      return arr;
+    };
+
+    function buildLisp() {
+      const dx = parseList($("dx").value);
+      const dy = parseList($("dy").value);
+      const xCoords = cumCoords(dx.length ? dx : [4]);
+      const yCoords = cumCoords(dy.length ? dy : [4]);
+      const xMin = xCoords[0], xMax = xCoords.at(-1);
+      const yMin = yCoords[0], yMax = yCoords.at(-1);
+
+      const cmd = ($("cmdName").value || "PLANAUTO").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "");
+      const dimdec = parseInt($("dimdec").value || "2", 10);
+      const ltscale = parseFloat($("ltscale").value || "0.5");
+      const potB = parseFloat($("potB").value || "0.25");
+      const potH = parseFloat($("potH").value || "0.25");
+
+      const axes = $("axes").checked;
+      const tags = $("tags").checked;
+      const dims = $("dims").checked;
+      const solid = $("solid").checked;
+
+      const xListLisp = `'(${xCoords.map(n => n.toFixed(2)).join(" ")})`;
+      const yListLisp = `'(${yCoords.map(n => n.toFixed(2)).join(" ")})`;
+
+      let body = `
+  (setq old-os (getvar "OSMODE"))
+  (setvar "OSMODE" 0)
+  (setvar "LTSCALE" ${ltscale})
+  (setvar "DIMDEC" ${dimdec})
+  (setq x-list ${xListLisp} y-list ${yListLisp})
+  (setq x-min (car x-list) x-max (last x-list) y-min (car y-list) y-max (last y-list))
+  (ensure-layer "AXES" 6 "Continuous")
+  (ensure-layer "POTEAUX" 1 "Continuous")
+  (ensure-layer "STRUCT" 7 "Continuous")
+  (ensure-layer "COTATIONS" 7 "Continuous")
+`;
+
+      if (mode === "FOND") {
+        const semW = parseFloat($("semW").value || "1.20");
+        const semL = parseFloat($("semL").value || "1.20");
+        const dec = parseFloat($("decalage").value || "0.45");
+        const chW = parseFloat($("chW").value || "0.40");
+        const lgW = parseFloat($("lgW").value || "0.20");
+        const edgeEx = $("edgeEx").checked;
+        const vep = $("vep").checked;
+
+        body += `  (ensure-layer "SEMELLES" 2 "Continuous")\n`;
+        if (vep) body += `  (ensure-layer "ASSAINISSEMENT" 4 "Continuous")\n`;
+
+        // CH aligné intérieur sur faces extérieures
+        body += `
+  ;; CH aligne interieur sur faces exterieures
+  (draw-rect "STRUCT" x-min y-min x-max y-max)
+  (draw-rect "STRUCT" (+ x-min ${chW}) (+ y-min ${chW}) (- x-max ${chW}) (- y-max ${chW}))
+`;
+        // LG intérieures
+        for (let i = 0; i < xCoords.length - 1; i++) {
+          for (let j = 1; j < yCoords.length - 1; j++) {
+            const y = yCoords[j];
+            body += `  (draw-rect "STRUCT" ${xCoords[i]} ${(y - lgW/2).toFixed(3)} ${xCoords[i+1]} ${(y + lgW/2).toFixed(3)})\n`;
+          }
+        }
+        for (let j = 0; j < yCoords.length - 1; j++) {
+          for (let i = 1; i < xCoords.length - 1; i++) {
+            const x = xCoords[i];
+            body += `  (draw-rect "STRUCT" ${(x - lgW/2).toFixed(3)} ${yCoords[j]} ${(x + lgW/2).toFixed(3)} ${yCoords[j+1]})\n`;
+          }
+        }
+
+        // Semelles + Poteaux
+        for (const x of xCoords) {
+          for (const y of yCoords) {
+            let px = x, py = y;
+            if (Math.abs(x - xMin) < 1e-6) px = x + potB / 2;
+            if (Math.abs(x - xMax) < 1e-6) px = x - potB / 2;
+            if (Math.abs(y - yMin) < 1e-6) py = y + potH / 2;
+            if (Math.abs(y - yMax) < 1e-6) py = y - potH / 2;
+
+            let sx = px, sy = py;
+            if (edgeEx) {
+              if (Math.abs(x - xMin) < 1e-6) sx = px + dec;
+              if (Math.abs(x - xMax) < 1e-6) sx = px - dec;
+              if (Math.abs(y - yMin) < 1e-6) sy = py + dec;
+              if (Math.abs(y - yMax) < 1e-6) sy = py - dec;
+            }
+            body += `  (draw-rect "SEMELLES" ${(sx - semW/2).toFixed(3)} ${(sy - semL/2).toFixed(3)} ${(sx + semW/2).toFixed(3)} ${(sy + semL/2).toFixed(3)})\n`;
+            body += `  (draw-pot ${(px - potB/2).toFixed(3)} ${(py - potH/2).toFixed(3)} ${(px + potB/2).toFixed(3)} ${(py + potH/2).toFixed(3)} ${solid ? "T" : "nil"})\n`;
+          }
+        }
+
+        if (vep) {
+          body += `  (entmake (list '(0 . "LINE") '(8 . "ASSAINISSEMENT") (list 10 ${(xMax - 0.85).toFixed(2)} ${(yMax - 1.0).toFixed(2)} 0.0) (list 11 ${(xMax - 0.85).toFixed(2)} ${(yMin - 0.8).toFixed(2)} 0.0)))\n`;
+        }
+      } else {
+        const pExt = parseFloat($("poutreExt").value || "0.30");
+        const pInt = parseFloat($("poutreInt").value || "0.20");
+        const trem = parseList($("tremie").value);
+        const tw = trem[0] || 1.2, tl = trem[1] || 2.4;
+
+        body += `  ;; Coffrage ${mode} (sans semelles)\n`;
+        body += `  (draw-rect "STRUCT" x-min y-min x-max y-max)\n`;
+        body += `  (draw-rect "STRUCT" (+ x-min ${pExt}) (+ y-min ${pExt}) (- x-max ${pExt}) (- y-max ${pExt}))\n`;
+
+        for (let i = 0; i < xCoords.length - 1; i++) {
+          for (let j = 1; j < yCoords.length - 1; j++) {
+            const y = yCoords[j];
+            body += `  (draw-rect "STRUCT" ${xCoords[i]} ${(y - pInt/2).toFixed(3)} ${xCoords[i+1]} ${(y + pInt/2).toFixed(3)})\n`;
+          }
+        }
+        for (const x of xCoords) {
+          for (const y of yCoords) {
+            body += `  (draw-pot ${(x - potB/2).toFixed(3)} ${(y - potH/2).toFixed(3)} ${(x + potB/2).toFixed(3)} ${(y + potH/2).toFixed(3)} ${solid ? "T" : "nil"})\n`;
+          }
+        }
+        // Trémie escalier
+        const tx1 = xMax - tw - 0.2, ty1 = yMax - tl - 0.2;
+        body += `  (draw-rect "AXES" ${tx1.toFixed(2)} ${ty1.toFixed(2)} ${(tx1 + tw).toFixed(2)} ${(ty1 + tl).toFixed(2)})\n`;
+        if (tags) body += `  (add-txt ${(tx1 + tw/2).toFixed(2)} ${(ty1 + tl/2).toFixed(2)} "TREMIE" 0.22 "AXES" 6)\n`;
+      }
+
+      if (axes) {
+        body += `
+  (setq i 0)
+  (foreach xv x-list
+    (entmake (list '(0 . "LINE") '(8 . "AXES") (list 10 xv (- y-min 1.5) 0.0) (list 11 xv (+ y-max 1.5) 0.0)))
+    (add-txt xv (+ y-max 2.0) (chr (+ 65 i)) 0.30 "AXES" 6)
+    (setq i (1+ i)))
+  (setq j 0)
+  (foreach yv y-list
+    (entmake (list '(0 . "LINE") '(8 . "AXES") (list 10 (- x-min 1.5) yv 0.0) (list 11 (+ x-max 1.5) yv 0.0)))
+    (add-txt (- x-min 2.0) yv (itoa (1+ j)) 0.30 "AXES" 6)
+    (setq j (1+ j)))
+`;
+      }
+
+      if (dims) {
+        body += `
+  (setvar "CLAYER" "COTATIONS")
+  (setq i 0)
+  (while (< i (1- (length x-list)))
+    (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list (nth i x-list) y-min 0.0) (list (nth (1+ i) x-list) y-min 0.0) (list (/ (+ (nth i x-list) (nth (1+ i) x-list)) 2.0) (- y-min 3.2) 0.0))))
+    (setq i (1+ i)))
+  (setq j 0)
+  (while (< j (1- (length y-list)))
+    (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list x-min (nth j y-list) 0.0) (list x-min (nth (1+ j) y-list) 0.0) (list (- x-min 3.2) (/ (+ (nth j y-list) (nth (1+ j) y-list)) 2.0) 0.0))))
+    (setq j (1+ j)))
+`;
+      }
+
+      const lsp = `(defun c:${cmd} (/ ensure-layer draw-rect draw-pot add-txt old-os x-list y-list x-min x-max y-min y-max i j)
+  (defun ensure-layer (name col lt)
+    (if (not (tblsearch "LAYER" name))
+      (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord") (cons 2 name) '(70 . 0) (cons 62 col) (cons 6 lt)))))
+  (defun draw-rect (lay x1 y1 x2 y2)
+    (entmake (list '(0 . "LWPOLYLINE") (cons 8 lay) '(100 . "AcDbEntity") '(100 . "AcDbPolyline") '(90 . 4) '(70 . 1)
+      (cons 10 (list x1 y1)) (cons 10 (list x2 y1)) (cons 10 (list x2 y2)) (cons 10 (list x1 y2)))))
+  (defun draw-pot (x1 y1 x2 y2 is-solid)
+    (if is-solid
+      (entmake (list '(0 . "SOLID") '(8 . "POTEAUX") (list 10 x1 y1 0.0) (list 11 x2 y1 0.0) (list 12 x1 y2 0.0) (list 13 x2 y2 0.0)))
+      (draw-rect "POTEAUX" x1 y1 x2 y2)))
+  (defun add-txt (x y txt h lay col)
+    (entmake (list '(0 . "TEXT") (cons 8 lay) (cons 62 col) (list 10 x y 0.0) (cons 40 h) '(72 . 1) '(73 . 2) (list 11 x y 0.0) (cons 1 txt))))
+${body}
+  (setvar "OSMODE" old-os)
+  (command "_.REGEN")
+  (princ "\\n${cmd} (${mode}) termine.")
+  (princ)
+)`;
+      $("out").value = lsp;
+      renderSvg(xCoords, yCoords, xMin, xMax, yMin, yMax, potB, potH);
+    }
+
+    function renderSvg(xCoords, yCoords, xMin, xMax, yMin, yMax, potB, potH) {
+      const svg = $("svg");
+      const w = Math.max(xMax - xMin, 1), h = Math.max(yMax - yMin, 1);
+      const scale = Math.min(640 / w, 300 / h);
+      const ox = 80, oy = 350;
+      const tx = x => ox + (x - xMin) * scale;
+      const ty = y => oy - (y - yMin) * scale;
+
+      let g = `<rect x="0" y="0" width="800" height="420" fill="#070b14"/>`;
+      for (const x of xCoords) g += `<line x1="${tx(x)}" y1="20" x2="${tx(x)}" y2="390" stroke="#c026d3" stroke-dasharray="6,4" stroke-width="1"/>`;
+      for (const y of yCoords) g += `<line x1="20" y1="${ty(y)}" x2="780" y2="${ty(y)}" stroke="#c026d3" stroke-dasharray="6,4" stroke-width="1"/>`;
+
+      const chW = mode === "FOND" ? parseFloat($("chW").value || 0.4) : parseFloat($("poutreExt").value || 0.3);
+      g += `<rect x="${tx(xMin)}" y="${ty(yMax)}" width="${w*scale}" height="${h*scale}" fill="none" stroke="#e2e8f0" stroke-width="2"/>`;
+      g += `<rect x="${tx(xMin+chW)}" y="${ty(yMax-chW)}" width="${Math.max(0,(w-2*chW)*scale)}" height="${Math.max(0,(h-2*chW)*scale)}" fill="none" stroke="#94a3b8" stroke-width="1.2"/>`;
+
+      const semW = parseFloat($("semW").value || 1.2), semL = parseFloat($("semL").value || 1.2), dec = parseFloat($("decalage").value || 0.45);
+      for (const x of xCoords) {
+        for (const y of yCoords) {
+          let px = x, py = y;
+          if (Math.abs(x - xMin) < 1e-6) px = x + potB / 2;
+          if (Math.abs(x - xMax) < 1e-6) px = x - potB / 2;
+          if (Math.abs(y - yMin) < 1e-6) py = y + potH / 2;
+          if (Math.abs(y - yMax) < 1e-6) py = y - potH / 2;
+
+          if (mode === "FOND") {
+            let sx = px, sy = py;
+            if ($("edgeEx").checked) {
+              if (Math.abs(x - xMin) < 1e-6) sx = px + dec;
+              if (Math.abs(x - xMax) < 1e-6) sx = px - dec;
+              if (Math.abs(y - yMin) < 1e-6) sy = py + dec;
+              if (Math.abs(y - yMax) < 1e-6) sy = py - dec;
+            }
+            g += `<rect x="${tx(sx - semW/2)}" y="${ty(sy + semL/2)}" width="${semW*scale}" height="${semL*scale}" fill="none" stroke="#facc15" stroke-width="1.3"/>`;
+          }
+          g += `<rect x="${tx(px - potB/2)}" y="${ty(py + potH/2)}" width="${potB*scale}" height="${potH*scale}" fill="#ef4444"/>`;
+        }
+      }
+      svg.innerHTML = g;
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mode = btn.dataset.mode;
+        $("fondBox").classList.toggle("hide", mode !== "FOND");
+        $("coffBox").classList.toggle("hide", mode === "FOND");
+        buildLisp();
+      });
+    });
+
+    document.querySelectorAll("input").forEach(inp => inp.addEventListener("input", buildLisp));
+
+    $("btnCopy").addEventListener("click", () => {
+      navigator.clipboard.writeText($("out").value);
+      $("btnCopy").textContent = "Copié !";
+      setTimeout(() => $("btnCopy").textContent = "Copier LISP", 1200);
+    });
+
+    $("btnDownload").addEventListener("click", () => {
+      const blob = new Blob([$("out").value], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${($("cmdName").value || "PLANAUTO").toLowerCase()}.lsp`;
+      a.click();
+    });
+
+    buildLisp();
+  </script>
+</body>
+</html>
