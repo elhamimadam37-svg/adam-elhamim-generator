@@ -97,7 +97,7 @@
     <div class="top">
       <div>
         <h1>Générateur AutoLISP — AutoCAD 2024</h1>
-        <div class="sub">Poteau + Semelle liés (1 clic) • Tronçons LG (1 clic) • Semelles continues (SJ) • Format S&lt;...&gt;</div>
+        <div class="sub">Poteaux (éteint aussi sa semelle) • Chaînage • Tronçons LG • Semelles continues (SJ)</div>
       </div>
       <div class="tabs">
         <button class="tab active" data-mode="FOND">Plan de Fondation</button>
@@ -206,7 +206,7 @@
           <div class="preview-box">
             <svg id="svg" viewBox="0 0 800 440"></svg>
           </div>
-          <div class="sec">Éteindre / Allumer (Poteau éteint = Semelle éteinte)</div>
+          <div class="sec">Éteindre / Allumer (Poteaux, Chaînage, Longrines)</div>
           <div class="toggle-panel" id="togglePanel"></div>
         </div>
         <div class="card">
@@ -220,7 +220,7 @@
   <script>
     const $ = id => document.getElementById(id);
     let mode = "FOND";
-    const disabledPot = new Set(); // Couplé : éteint P + sa semelle
+    const disabledPot = new Set(); // Éteint le poteau + sa semelle associée
     const disabledCH = new Set();
     const disabledLGSeg = new Set();
 
@@ -321,13 +321,13 @@
 
     function renderTogglePanel(nodeIds, lgSegments, chKeys) {
       const panel = $("togglePanel");
-      const potRow = `<div class="toggle-row"><span class="toggle-title">Poteaux (+S) :</span>${
+      const potRow = `<div class="toggle-row"><span class="toggle-title">Poteaux :</span>${
         nodeIds.map(id => `<button type="button" class="chip ${disabledPot.has(id) ? "off" : ""}" data-toggle-pot="${id}">${id}</button>`).join("")
       }</div>`;
       const chRow = `<div class="toggle-row"><span class="toggle-title">Chaînage :</span>${
         chKeys.map(k => `<button type="button" class="chip ${disabledCH.has(k) ? "off" : ""}" data-toggle-ch="${k}">CH ${k}</button>`).join("")
       }</div>`;
-      const lgRow = `<div class="toggle-row"><span class="toggle-title">Tronçons LG :</span>${
+      const lgRow = `<div class="toggle-row"><span class="toggle-title">Longrines :</span>${
         lgSegments.map(seg => `<button type="button" class="chip ${disabledLGSeg.has(seg.key) ? "off" : ""}" data-toggle-lg="${seg.key}">${seg.labelShort}</button>`).join("")
       }</div>`;
 
@@ -471,7 +471,7 @@
           for (let j = 0; j < yCoords.length; j++) {
             const x = xCoords[i], y = yCoords[j];
             const nodeId = `${axisColLabel(i)}${j + 1}`;
-            if (disabledPot.has(nodeId)) continue; // Poteau + Semelle liés
+            if (disabledPot.has(nodeId)) continue;
 
             const { px, py } = getPoteauPos(x, y, xMin, xMax, yMin, yMax, potB, potH);
             const { sx, sy } = getSemellePos(x, y, px, py, xMin, xMax, yMin, yMax, semW, semL, isEx);
