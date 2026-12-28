@@ -23,7 +23,7 @@
       color: var(--text);
       padding: 20px;
     }
-    .wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 16px; }
+    .wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 16px; }
     .top {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
@@ -36,8 +36,8 @@
       padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600;
     }
     .tab.active { background: var(--accent); color: #061224; border-color: var(--accent); }
-    .grid { display: grid; grid-template-columns: 430px 1fr; gap: 16px; }
-    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+    .grid { display: grid; grid-template-columns: 450px 1fr; gap: 16px; }
+    @media (max-width: 1020px) { .grid { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
       display: grid; gap: 12px; align-content: start;
@@ -68,13 +68,15 @@
       background: #070b14; border: 1px solid var(--border); border-radius: 12px;
       padding: 10px; min-height: 380px; display: flex; align-items: center; justify-content: center;
     }
-    svg { width: 100%; height: 400px; }
+    svg { width: 100%; height: 420px; }
+    .hit { cursor: pointer; }
     textarea {
       width: 100%; min-height: 340px; resize: vertical; border-radius: 10px;
       border: 1px solid var(--border); background: #070b14; color: #cde7ff;
       padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
     }
     .hide { display: none !important; }
+    .hint { font-size: 11px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -82,7 +84,7 @@
     <div class="top">
       <div>
         <h1>Générateur AutoLISP — AutoCAD 2024</h1>
-        <div class="sub">Noms groupés (S, P, CH, LG) + dimensions • Centrée / Excentrée • Couleurs dédiées par calque</div>
+        <div class="sub">Alignement exact S/P/CH • Sélection/exclusion P, CH, LG • Textes liés au calque de l'objet</div>
       </div>
       <div class="tabs">
         <button class="tab active" data-mode="FOND">Plan de Fondation</button>
@@ -95,17 +97,11 @@
       <div class="card">
         <div class="sec">1. Constantes &amp; Axes</div>
         <div class="row2">
-          <label>Distances X (m)
-            <input id="dx" value="3.17, 0.63, 2.70, 1.30" />
-          </label>
-          <label>Distances Y (m)
-            <input id="dy" value="2.95, 0.90, 2.35, 3.60" />
-          </label>
+          <label>Distances X (m)<input id="dx" value="3.17, 0.63, 2.70, 1.30" /></label>
+          <label>Distances Y (m)<input id="dy" value="2.95, 0.90, 2.35, 3.60" /></label>
         </div>
         <div class="row2">
-          <label>Commande LISP
-            <input id="cmdName" value="PLANAUTO" />
-          </label>
+          <label>Commande LISP<input id="cmdName" value="PLANAUTO" /></label>
           <label>DIMDEC / LTSCALE
             <div class="row2">
               <input id="dimdec" type="number" value="2" min="0" max="4" />
@@ -128,25 +124,25 @@
           </div>
           <label>Type de pose des semelles
             <select id="semMode">
-              <option value="EXCENTREE" selected>Excentrée (alignée aux rives)</option>
-              <option value="CENTREE">Centrée (sur axes / poteaux)</option>
+              <option value="EXCENTREE" selected>Excentrée (même ligne que P &amp; CH)</option>
+              <option value="CENTREE">Centrée (sur axes)</option>
             </select>
           </label>
           <div class="row2">
             <label>CH (Largeur × Longueur m)
               <div class="row2">
-                <input id="chW" type="number" step="0.05" value="0.40" title="Largeur CH" />
-                <input id="chH" type="number" step="0.05" value="0.25" title="Longueur / hauteur CH" />
+                <input id="chW" type="number" step="0.05" value="0.40" />
+                <input id="chH" type="number" step="0.05" value="0.25" />
               </div>
             </label>
             <label>LG (Largeur × Longueur m)
               <div class="row2">
-                <input id="lgW" type="number" step="0.05" value="0.20" title="Largeur LG" />
-                <input id="lgH" type="number" step="0.05" value="0.20" title="Longueur / hauteur LG" />
+                <input id="lgW" type="number" step="0.05" value="0.20" />
+                <input id="lgH" type="number" step="0.05" value="0.20" />
               </div>
             </label>
           </div>
-          <label>Noms personnalisés du plan (optionnel, ex: S1=SJ1, CH1=CH_EXT)
+          <label>Noms personnalisés (ex: S1=SJ1, P2=P_SPEC)
             <input id="customNames" value="" placeholder="Ex: S1=SJ1, LG1=LG_INT" />
           </label>
           <div class="checks">
@@ -167,10 +163,23 @@
           </div>
         </div>
 
-        <div class="sec">4. Options communes</div>
+        <div class="sec">4. Exclusion sélective (ou clic sur SVG)</div>
+        <label>Poteaux exclus (nœuds, ex: A1, E5)
+          <input id="skipPot" value="" placeholder="Ex: A1, C3" />
+        </label>
+        <div class="row2">
+          <label>CH exclus (N, S, E, W)
+            <input id="skipCH" value="" placeholder="Ex: N, E" />
+          </label>
+          <label>LG exclus (ex: X1, Y2)
+            <input id="skipLG" value="" placeholder="Ex: X1, Y2" />
+          </label>
+        </div>
+
+        <div class="sec">5. Options communes</div>
         <div class="checks">
           <label class="chk"><input id="axes" type="checkbox" checked /> Axes + Bulles</label>
-          <label class="chk"><input id="tags" type="checkbox" checked /> Noms + Dimensions</label>
+          <label class="chk"><input id="tags" type="checkbox" checked /> Noms liés au calque</label>
           <label class="chk"><input id="solid" type="checkbox" checked /> Poteaux SOLID</label>
           <label class="chk"><input id="dimsCommon" type="checkbox" checked /> Cotations (R1/R2)</label>
         </div>
@@ -178,19 +187,20 @@
         <div class="btns">
           <button class="btn btn-primary" id="btnDownload">Télécharger .lsp</button>
           <button class="btn btn-sec" id="btnCopy">Copier LISP</button>
+          <button class="btn btn-sec" id="btnResetSkip">Réinitialiser exclusions</button>
         </div>
+        <div class="hint">Astuce : clique sur un poteau (rouge) ou une longrine (bleu) dans l'aperçu pour l'exclure/réactiver.</div>
       </div>
 
       <div style="display:grid; gap:16px;">
         <div class="card">
-          <div class="sec">Aperçu 2D</div>
+          <div class="sec">Aperçu 2D (Calques liés)</div>
           <div class="legend">
             <span class="leg-item"><i class="dot" style="background:#e879f9"></i>AXES (6)</span>
             <span class="leg-item"><i class="dot" style="background:#facc15"></i>SEMELLES (2)</span>
             <span class="leg-item"><i class="dot" style="background:#ef4444"></i>POTEAUX (1)</span>
             <span class="leg-item"><i class="dot" style="background:#22c55e"></i>CHAINAGE (3)</span>
             <span class="leg-item"><i class="dot" style="background:#38bdf8"></i>LONGRINES (4)</span>
-            <span class="leg-item"><i class="dot" style="background:#fb923c"></i>TEXTES (30)</span>
           </div>
           <div class="preview-box">
             <svg id="svg" viewBox="0 0 800 420"></svg>
@@ -209,6 +219,7 @@
     let mode = "FOND";
 
     const parseList = txt => txt.split(/[,;\s]+/).map(v => parseFloat(v.replace(",", "."))).filter(n => !Number.isNaN(n) && n > 0);
+    const parseSet = txt => new Set(txt.split(/[,;\s]+/).map(s => s.trim().toUpperCase()).filter(Boolean));
     const cumCoords = list => {
       const arr = [0];
       let s = 0;
@@ -218,6 +229,7 @@
 
     const fmt2 = v => Number(v).toFixed(2);
     const escLisp = s => String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    const axisColLabel = i => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? Math.floor(i / 26) : "");
 
     function parseCustomNames() {
       const map = {};
@@ -230,7 +242,6 @@
       return map;
     }
 
-    // Regroupe les éléments identiques (même dimensions / type) pour leur donner le même nom (S1, P1, CH1, LG1...)
     function createNameRegistry(prefix, customMap) {
       const sigToName = new Map();
       let idx = 0;
@@ -255,7 +266,7 @@
       return { px, py };
     }
 
-    // Semelle : Centrée ou Excentrée (sans décalage manuel)
+    // Semelle : Excentrée = même ligne extérieure que P et CH (sans débord extérieur)
     function getSemellePos(x, y, px, py, xMin, xMax, yMin, yMax, semW, semL, isExcentree) {
       if (!isExcentree) return { sx: x, sy: y };
       let sx = px, sy = py;
@@ -265,6 +276,14 @@
       if (Math.abs(y - yMin) < 1e-6) sy = yMin + semL / 2;
       else if (Math.abs(y - yMax) < 1e-6) sy = yMax - semL / 2;
       return { sx, sy };
+    }
+
+    function toggleTokenInInput(inputEl, token) {
+      const set = parseSet(inputEl.value);
+      const t = token.toUpperCase();
+      if (set.has(t)) set.delete(t); else set.add(t);
+      inputEl.value = Array.from(set).join(", ");
+      buildLisp();
     }
 
     function buildLisp() {
@@ -280,6 +299,10 @@
       const ltscale = parseFloat($("ltscale").value || "0.5");
       const potB = parseFloat($("potB").value || "0.20");
       const potH = parseFloat($("potH").value || "0.20");
+
+      const skipPot = parseSet($("skipPot").value);
+      const skipCH = parseSet($("skipCH").value);
+      const skipLG = parseSet($("skipLG").value);
 
       const axes = $("axes").checked;
       const tags = $("tags").checked;
@@ -307,7 +330,6 @@
   (ensure-layer "CHAINAGE" 3 "Continuous")
   (ensure-layer "LONGRINES" 4 "Continuous")
   (ensure-layer "COTATIONS" 7 "Continuous")
-  (ensure-layer "TEXTES" 30 "Continuous")
 `;
 
       const svgItems = { semelles: [], poteaux: [], ch: [], lg: [] };
@@ -327,26 +349,28 @@
 
         const chName = getCHName(`CH_${fmt2(chW)}_${fmt2(chH)}`);
         const chLabel = `${chName} (${fmt2(chW)}x${fmt2(chH)})`;
+        const midX = ((xMin + xMax) / 2).toFixed(2);
+        const midY = ((yMin + yMax) / 2).toFixed(2);
 
-        // Chaînage extérieur (même ligne que les angles des poteaux)
-        body += `
-  ;; Chainage exterieur (${chLabel}) - ${isEx ? "EXCENTREE" : "CENTREE"}
-  (draw-rect "CHAINAGE" x-min y-min x-max y-max)
-  (draw-rect "CHAINAGE" (+ x-min ${chW}) (+ y-min ${chW}) (- x-max ${chW}) (- y-max ${chW}))
-`;
-        if (tags) {
-          const midX = ((xMin + xMax) / 2).toFixed(2);
-          const midY = ((yMin + yMax) / 2).toFixed(2);
-          body += `  (add-txt ${midX} ${(yMax + 0.55).toFixed(2)} "${escLisp(chLabel)}" 0.22 "TEXTES" 30)\n`;
-          body += `  (add-txt ${midX} ${(yMin - 0.55).toFixed(2)} "${escLisp(chLabel)}" 0.22 "TEXTES" 30)\n`;
-          body += `  (add-txt ${(xMin - 0.55).toFixed(2)} ${midY} "${escLisp(chLabel)}" 0.22 "TEXTES" 30)\n`;
-          body += `  (add-txt ${(xMax + 0.55).toFixed(2)} ${midY} "${escLisp(chLabel)}" 0.22 "TEXTES" 30)\n`;
+        const chSides = [
+          { key: "N", x1: xMin, y1: yMax - chW, x2: xMax, y2: yMax, tx: midX, ty: (yMax + 0.55).toFixed(2), label: chLabel },
+          { key: "S", x1: xMin, y1: yMin, x2: xMax, y2: yMin + chW, tx: midX, ty: (yMin - 0.55).toFixed(2), label: chLabel },
+          { key: "W", x1: xMin, y1: yMin, x2: xMin + chW, y2: yMax, tx: (xMin - 0.65).toFixed(2), ty: midY, label: chLabel },
+          { key: "E", x1: xMax - chW, y1: yMin, x2: xMax, y2: yMax, tx: (xMax + 0.65).toFixed(2), ty: midY, label: chLabel },
+        ];
+
+        for (const s of chSides) {
+          if (skipCH.has(s.key)) continue;
+          body += `  (draw-rect "CHAINAGE" ${s.x1} ${s.y1} ${s.x2} ${s.y2})\n`;
+          if (tags) body += `  (add-txt ${s.tx} ${s.ty} "${escLisp(s.label)}" 0.22 "CHAINAGE" 3)\n`;
+          svgItems.ch.push(s);
         }
-        svgItems.ch.push({ x1: xMin, y1: yMin, x2: xMax, y2: yMax, label: chLabel });
 
-        // Longrines intérieures X et Y
+        // Longrines intérieures X et Y (liées au calque LONGRINES)
         for (let i = 0; i < xCoords.length - 1; i++) {
           for (let j = 1; j < yCoords.length - 1; j++) {
+            const key = `X${j}`;
+            if (skipLG.has(key)) continue;
             const y = yCoords[j];
             const len = Math.abs(xCoords[i + 1] - xCoords[i]);
             const lgName = getLGName(`LG_${fmt2(lgW)}_${fmt2(len)}`);
@@ -354,13 +378,15 @@
             body += `  (draw-rect "LONGRINES" ${xCoords[i]} ${(y - lgW / 2).toFixed(3)} ${xCoords[i + 1]} ${(y + lgW / 2).toFixed(3)})\n`;
             if (tags) {
               const mx = ((xCoords[i] + xCoords[i + 1]) / 2).toFixed(2);
-              body += `  (add-txt ${mx} ${(y + lgW / 2 + 0.25).toFixed(2)} "${escLisp(lgLabel)}" 0.17 "TEXTES" 30)\n`;
+              body += `  (add-txt ${mx} ${(y + lgW / 2 + 0.25).toFixed(2)} "${escLisp(lgLabel)}" 0.17 "LONGRINES" 4)\n`;
             }
-            svgItems.lg.push({ x1: xCoords[i], y1: y - lgW / 2, x2: xCoords[i + 1], y2: y + lgW / 2, label: lgLabel });
+            svgItems.lg.push({ key, x1: xCoords[i], y1: y - lgW / 2, x2: xCoords[i + 1], y2: y + lgW / 2, label: lgLabel });
           }
         }
         for (let j = 0; j < yCoords.length - 1; j++) {
           for (let i = 1; i < xCoords.length - 1; i++) {
+            const key = `Y${i}`;
+            if (skipLG.has(key)) continue;
             const x = xCoords[i];
             const len = Math.abs(yCoords[j + 1] - yCoords[j]);
             const lgName = getLGName(`LG_${fmt2(lgH)}_${fmt2(len)}`);
@@ -368,21 +394,24 @@
             body += `  (draw-rect "LONGRINES" ${(x - lgH / 2).toFixed(3)} ${yCoords[j]} ${(x + lgH / 2).toFixed(3)} ${yCoords[j + 1]})\n`;
             if (tags) {
               const my = ((yCoords[j] + yCoords[j + 1]) / 2).toFixed(2);
-              body += `  (add-txt ${(x + lgH / 2 + 0.45).toFixed(2)} ${my} "${escLisp(lgLabel)}" 0.17 "TEXTES" 30)\n`;
+              body += `  (add-txt ${(x + lgH / 2 + 0.45).toFixed(2)} ${my} "${escLisp(lgLabel)}" 0.17 "LONGRINES" 4)\n`;
             }
-            svgItems.lg.push({ x1: x - lgH / 2, y1: yCoords[j], x2: x + lgH / 2, y2: yCoords[j + 1], label: lgLabel });
+            svgItems.lg.push({ key, x1: x - lgH / 2, y1: yCoords[j], x2: x + lgH / 2, y2: yCoords[j + 1], label: lgLabel });
           }
         }
 
-        // Semelles + Poteaux
-        for (const x of xCoords) {
-          for (const y of yCoords) {
+        // Semelles + Poteaux (coins alignés sur la même ligne extérieure)
+        for (let i = 0; i < xCoords.length; i++) {
+          for (let j = 0; j < yCoords.length; j++) {
+            const x = xCoords[i], y = yCoords[j];
+            const nodeId = `${axisColLabel(i)}${j + 1}`;
+            if (skipPot.has(nodeId)) continue;
+
             const { px, py } = getPoteauPos(x, y, xMin, xMax, yMin, yMax, potB, potH);
             const { sx, sy } = getSemellePos(x, y, px, py, xMin, xMax, yMin, yMax, semW, semL, isEx);
 
             const isEdge = Math.abs(x - xMin) < 1e-6 || Math.abs(x - xMax) < 1e-6 || Math.abs(y - yMin) < 1e-6 || Math.abs(y - yMax) < 1e-6;
-            const sSig = `${isEx && isEdge ? "EX" : "CE"}_${fmt2(semW)}_${fmt2(semL)}`;
-            const sName = getSName(sSig);
+            const sName = getSName(`${isEx && isEdge ? "EX" : "CE"}_${fmt2(semW)}_${fmt2(semL)}`);
             const sLabel = `${sName} (${fmt2(semW)}x${fmt2(semL)})`;
 
             const pName = getPName(`P_${fmt2(potB)}_${fmt2(potH)}`);
@@ -392,12 +421,12 @@
             body += `  (draw-pot ${(px - potB / 2).toFixed(3)} ${(py - potH / 2).toFixed(3)} ${(px + potB / 2).toFixed(3)} ${(py + potH / 2).toFixed(3)} ${solid ? "T" : "nil"})\n`;
 
             if (tags) {
-              body += `  (add-txt ${sx.toFixed(2)} ${(sy - semL / 2 - 0.25).toFixed(2)} "${escLisp(sLabel)}" 0.16 "TEXTES" 30)\n`;
+              body += `  (add-txt ${sx.toFixed(2)} ${(sy - semL / 2 - 0.25).toFixed(2)} "${escLisp(sLabel)}" 0.16 "SEMELLES" 2)\n`;
               body += `  (add-txt ${px.toFixed(2)} ${(py + potH / 2 + 0.22).toFixed(2)} "${escLisp(pLabel)}" 0.15 "POTEAUX" 1)\n`;
             }
 
-            svgItems.semelles.push({ x1: sx - semW / 2, y1: sy - semL / 2, x2: sx + semW / 2, y2: sy + semL / 2, label: sLabel });
-            svgItems.poteaux.push({ x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pLabel });
+            svgItems.semelles.push({ nodeId, x1: sx - semW / 2, y1: sy - semL / 2, x2: sx + semW / 2, y2: sy + semL / 2, label: sLabel });
+            svgItems.poteaux.push({ nodeId, x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pLabel });
           }
         }
 
@@ -414,25 +443,32 @@
         const chLabel = `${chName} (${fmt2(pExt)})`;
 
         body += `  ;; Coffrage ${mode} (sans semelles)\n`;
-        body += `  (draw-rect "CHAINAGE" x-min y-min x-max y-max)\n`;
-        body += `  (draw-rect "CHAINAGE" (+ x-min ${pExt}) (+ y-min ${pExt}) (- x-max ${pExt}) (- y-max ${pExt}))\n`;
-        svgItems.ch.push({ x1: xMin, y1: yMin, x2: xMax, y2: yMax, label: chLabel });
+        if (!skipCH.has("EXT")) {
+          body += `  (draw-rect "CHAINAGE" x-min y-min x-max y-max)\n`;
+          body += `  (draw-rect "CHAINAGE" (+ x-min ${pExt}) (+ y-min ${pExt}) (- x-max ${pExt}) (- y-max ${pExt}))\n`;
+          svgItems.ch.push({ key: "EXT", x1: xMin, y1: yMin, x2: xMax, y2: yMax, label: chLabel });
+        }
 
         for (let i = 0; i < xCoords.length - 1; i++) {
           for (let j = 1; j < yCoords.length - 1; j++) {
+            const key = `X${j}`;
+            if (skipLG.has(key)) continue;
             const y = yCoords[j];
             const len = Math.abs(xCoords[i + 1] - xCoords[i]);
             const lgName = getLGName(`LG_${fmt2(pInt)}_${fmt2(len)}`);
             const lgLabel = `${lgName} (${fmt2(pInt)}x${fmt2(len)})`;
             body += `  (draw-rect "LONGRINES" ${xCoords[i]} ${(y - pInt / 2).toFixed(3)} ${xCoords[i + 1]} ${(y + pInt / 2).toFixed(3)})\n`;
             if (tags) {
-              body += `  (add-txt ${((xCoords[i] + xCoords[i + 1]) / 2).toFixed(2)} ${(y + pInt / 2 + 0.22).toFixed(2)} "${escLisp(lgLabel)}" 0.16 "TEXTES" 30)\n`;
+              body += `  (add-txt ${((xCoords[i] + xCoords[i + 1]) / 2).toFixed(2)} ${(y + pInt / 2 + 0.22).toFixed(2)} "${escLisp(lgLabel)}" 0.16 "LONGRINES" 4)\n`;
             }
-            svgItems.lg.push({ x1: xCoords[i], y1: y - pInt / 2, x2: xCoords[i + 1], y2: y + pInt / 2, label: lgLabel });
+            svgItems.lg.push({ key, x1: xCoords[i], y1: y - pInt / 2, x2: xCoords[i + 1], y2: y + pInt / 2, label: lgLabel });
           }
         }
-        for (const x of xCoords) {
-          for (const y of yCoords) {
+        for (let i = 0; i < xCoords.length; i++) {
+          for (let j = 0; j < yCoords.length; j++) {
+            const x = xCoords[i], y = yCoords[j];
+            const nodeId = `${axisColLabel(i)}${j + 1}`;
+            if (skipPot.has(nodeId)) continue;
             const { px, py } = getPoteauPos(x, y, xMin, xMax, yMin, yMax, potB, potH);
             const pName = getPName(`P_${fmt2(potB)}_${fmt2(potH)}`);
             const pLabel = `${pName} (${fmt2(potB)}x${fmt2(potH)})`;
@@ -440,12 +476,12 @@
             if (tags) {
               body += `  (add-txt ${px.toFixed(2)} ${(py + potH / 2 + 0.22).toFixed(2)} "${escLisp(pLabel)}" 0.15 "POTEAUX" 1)\n`;
             }
-            svgItems.poteaux.push({ x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pLabel });
+            svgItems.poteaux.push({ nodeId, x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pLabel });
           }
         }
         const tx1 = xMax - tw - 0.2, ty1 = yMax - tl - 0.2;
         body += `  (draw-rect "AXES" ${tx1.toFixed(2)} ${ty1.toFixed(2)} ${(tx1 + tw).toFixed(2)} ${(ty1 + tl).toFixed(2)})\n`;
-        if (tags) body += `  (add-txt ${(tx1 + tw / 2).toFixed(2)} ${(ty1 + tl / 2).toFixed(2)} "TREMIE" 0.22 "TEXTES" 30)\n`;
+        if (tags) body += `  (add-txt ${(tx1 + tw / 2).toFixed(2)} ${(ty1 + tl / 2).toFixed(2)} "TREMIE" 0.22 "AXES" 6)\n`;
       }
 
       if (axes) {
@@ -509,38 +545,52 @@ ${body}
       const ty = y => oy - (y - yMin) * scale;
 
       let g = `<rect x="0" y="0" width="800" height="420" fill="#070b14"/>`;
-      for (const x of xCoords) g += `<line x1="${tx(x)}" y1="20" x2="${tx(x)}" y2="395" stroke="#e879f9" stroke-dasharray="6,4" stroke-width="1"/>`;
-      for (const y of yCoords) g += `<line x1="20" y1="${ty(y)}" x2="780" y2="${ty(y)}" stroke="#e879f9" stroke-dasharray="6,4" stroke-width="1"/>`;
+      for (let i = 0; i < xCoords.length; i++) {
+        const x = xCoords[i];
+        g += `<line x1="${tx(x)}" y1="20" x2="${tx(x)}" y2="395" stroke="#e879f9" stroke-dasharray="6,4" stroke-width="1"/>`;
+        g += `<text x="${tx(x)}" y="14" fill="#e879f9" font-size="10" text-anchor="middle">${axisColLabel(i)}</text>`;
+      }
+      for (let j = 0; j < yCoords.length; j++) {
+        const y = yCoords[j];
+        g += `<line x1="20" y1="${ty(y)}" x2="780" y2="${ty(y)}" stroke="#e879f9" stroke-dasharray="6,4" stroke-width="1"/>`;
+        g += `<text x="12" y="${ty(y) + 3}" fill="#e879f9" font-size="10" text-anchor="middle">${j + 1}</text>`;
+      }
 
       for (const r of items.semelles) {
         g += `<rect x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="none" stroke="#facc15" stroke-width="1.3"/>`;
         if (showTags) {
-          g += `<text x="${tx((r.x1 + r.x2) / 2)}" y="${ty(r.y1) + 11}" fill="#fb923c" font-size="8.5" text-anchor="middle">${r.label}</text>`;
+          g += `<text x="${tx((r.x1 + r.x2) / 2)}" y="${ty(r.y1) + 11}" fill="#facc15" font-size="8.5" text-anchor="middle">${r.label}</text>`;
         }
       }
 
       for (const r of items.lg) {
-        g += `<rect x="${tx(r.x1)}" y="${ty(r.y2)}" width="${Math.max(1, (r.x2 - r.x1) * scale)}" height="${Math.max(1, (r.y2 - r.y1) * scale)}" fill="#38bdf8" fill-opacity="0.35" stroke="#38bdf8" stroke-width="1"/>`;
+        g += `<rect class="hit" data-lg="${r.key}" x="${tx(r.x1)}" y="${ty(r.y2)}" width="${Math.max(1, (r.x2 - r.x1) * scale)}" height="${Math.max(1, (r.y2 - r.y1) * scale)}" fill="#38bdf8" fill-opacity="0.35" stroke="#38bdf8" stroke-width="1"/>`;
         if (showTags) {
           g += `<text x="${tx((r.x1 + r.x2) / 2)}" y="${ty(r.y2) - 3}" fill="#38bdf8" font-size="8.5" text-anchor="middle">${r.label}</text>`;
         }
       }
 
       for (const r of items.ch) {
-        g += `<rect x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="none" stroke="#22c55e" stroke-width="2"/>`;
+        g += `<rect x="${tx(r.x1)}" y="${ty(r.y2)}" width="${Math.max(1, (r.x2 - r.x1) * scale)}" height="${Math.max(1, (r.y2 - r.y1) * scale)}" fill="#22c55e" fill-opacity="0.12" stroke="#22c55e" stroke-width="2"/>`;
         if (showTags) {
           g += `<text x="${tx((r.x1 + r.x2) / 2)}" y="${ty(r.y2) - 7}" fill="#22c55e" font-size="10.5" text-anchor="middle">${r.label}</text>`;
         }
       }
 
       for (const r of items.poteaux) {
-        g += `<rect x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="#ef4444"/>`;
+        g += `<rect class="hit" data-pot="${r.nodeId}" x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="#ef4444"/>`;
         if (showTags) {
           g += `<text x="${tx((r.x1 + r.x2) / 2)}" y="${ty(r.y2) - 3}" fill="#fca5a5" font-size="8" text-anchor="middle">${r.label}</text>`;
         }
       }
 
       svg.innerHTML = g;
+      svg.querySelectorAll("[data-pot]").forEach(el => {
+        el.addEventListener("click", () => toggleTokenInInput($("skipPot"), el.dataset.pot));
+      });
+      svg.querySelectorAll("[data-lg]").forEach(el => {
+        el.addEventListener("click", () => toggleTokenInInput($("skipLG"), el.dataset.lg));
+      });
     }
 
     document.querySelectorAll(".tab").forEach(btn => {
@@ -556,6 +606,13 @@ ${body}
 
     document.querySelectorAll("input, select").forEach(inp => inp.addEventListener("input", buildLisp));
     $("semMode").addEventListener("change", buildLisp);
+
+    $("btnResetSkip").addEventListener("click", () => {
+      $("skipPot").value = "";
+      $("skipCH").value = "";
+      $("skipLG").value = "";
+      buildLisp();
+    });
 
     $("btnCopy").addEventListener("click", () => {
       navigator.clipboard.writeText($("out").value);
