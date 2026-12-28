@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AutoLISP Studio — AutoCAD 2024</title>
+  <title>AutoLISP Studio — Coffrage R+1 &amp; R+2</title>
   <style>
     :root {
       --bg: #090e1a;
@@ -13,7 +13,6 @@
       --muted: #93a6cb;
       --accent: #38bdf8;
       --ok: #22c55e;
-      --sem: #fb923c;
       --err: #ef4444;
       --line: #27385f;
     }
@@ -85,19 +84,17 @@
       border: 1px solid var(--line); background: #060a12; color: #cbe6ff;
       padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
     }
-    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="app">
     <header class="header">
       <div>
-        <h1 class="title">AutoLISP Studio — Générateur propre AutoCAD 2024</h1>
-        <div class="subtitle">Axes visibles AutoCAD (calque 6) • Semelles Orange (30) • Union SJ sans ligne interne</div>
+        <h1 class="title">AutoLISP Studio — Coffrage R+1 &amp; R+2</h1>
+        <div class="subtitle">Sans semelles • Poutres (rive &amp; int.) avec cotes individuelles • Poteaux &amp; Axes visibles AutoCAD</div>
       </div>
       <div class="modes">
-        <button class="mode-btn active" data-mode="FOND">Fondation</button>
-        <button class="mode-btn" data-mode="R1">Coffrage R+1</button>
+        <button class="mode-btn active" data-mode="R1">Coffrage R+1</button>
         <button class="mode-btn" data-mode="R2">Coffrage R+2</button>
       </div>
     </header>
@@ -110,7 +107,7 @@
           <label>Travées Y (m)<input id="dy" value="2.95, 0.90, 2.35, 3.60" /></label>
         </div>
         <div class="row2">
-          <label>Commande LISP<input id="cmd" value="PLANPRO" /></label>
+          <label>Commande LISP<input id="cmd" value="COFFR1" /></label>
           <label>LTSCALE / DIMDEC
             <div class="row2">
               <input id="ltscale" type="number" step="0.1" value="0.6" />
@@ -125,41 +122,24 @@
           <label>Longueur P (m)<input id="potH" type="number" step="0.05" value="0.20" /></label>
         </div>
 
-        <div id="fondControls" style="display:grid; gap:10px;">
-          <div class="sec">3. Fondation</div>
-          <div class="row2">
-            <label>Semelle L (m)<input id="semW" type="number" step="0.05" value="1.20" /></label>
-            <label>Semelle l (m)<input id="semH" type="number" step="0.05" value="1.20" /></label>
-          </div>
-          <label>Pose des semelles
-            <select id="semPose">
-              <option value="EXCENTREE" selected>Excentrée (alignée rives)</option>
-              <option value="CENTREE">Centrée sur axes</option>
-            </select>
-          </label>
-          <div class="row2">
-            <label>Chaînage CH (m)<input id="chW" type="number" step="0.05" value="0.40" /></label>
-            <label>Longrine LG (m)<input id="lgW" type="number" step="0.05" value="0.20" /></label>
-          </div>
-          <div class="checks">
-            <label class="check"><input id="mergeSJ" type="checkbox" checked /> Fusion SJ (sans ligne)</label>
-            <label class="check"><input id="vep" type="checkbox" checked /> Ligne VEP</label>
-          </div>
+        <div class="sec">3. Poutres (b × h m) &amp; Trémie</div>
+        <div class="row2">
+          <label>Poutre rive b (m)<input id="beamExtW" type="number" step="0.05" value="0.30" /></label>
+          <label>Poutre rive h (m)<input id="beamExtH" type="number" step="0.05" value="0.50" /></label>
         </div>
-
-        <div id="coffControls" class="hidden" style="display:grid; gap:10px;">
-          <div class="sec">3. Coffrage</div>
-          <div class="row2">
-            <label>Poutre rive (m)<input id="beamExt" type="number" step="0.05" value="0.30" /></label>
-            <label>Poutre int. (m)<input id="beamInt" type="number" step="0.05" value="0.20" /></label>
-          </div>
+        <div class="row2">
+          <label>Poutre int. b (m)<input id="beamIntW" type="number" step="0.05" value="0.20" /></label>
+          <label>Poutre int. h (m)<input id="beamIntH" type="number" step="0.05" value="0.45" /></label>
+        </div>
+        <div class="row2">
+          <label>Ép. Dalle (m)<input id="slabH" type="number" step="0.01" value="0.20" /></label>
           <label>Trémie (L,l m)<input id="opening" value="1.2, 2.4" /></label>
         </div>
 
         <div class="sec">4. Calques &amp; Cotations</div>
         <div class="checks">
           <label class="check"><input id="showAxes" type="checkbox" checked /> Axes + bulles</label>
-          <label class="check"><input id="showLabels" type="checkbox" checked /> Étiquettes</label>
+          <label class="check"><input id="showLabels" type="checkbox" checked /> Cotes poutres</label>
           <label class="check"><input id="solidPot" type="checkbox" checked /> Poteaux SOLID</label>
           <label class="check"><input id="showDims" type="checkbox" checked /> Cotations</label>
         </div>
@@ -173,13 +153,12 @@
 
       <section style="display:grid; gap:14px;">
         <div class="panel">
-          <div class="sec">Aperçu 2D (Source unique)</div>
+          <div class="sec">Aperçu 2D (Coffrage sans semelles)</div>
           <div class="legend">
             <span class="leg"><i class="sw" style="background:#e879f9"></i>AXES (6)</span>
-            <span class="leg"><i class="sw" style="background:#fb923c"></i>SEMELLES (30 - Orange)</span>
             <span class="leg"><i class="sw" style="background:#ef4444"></i>POTEAUX (1)</span>
-            <span class="leg"><i class="sw" style="background:#22c55e"></i>CHAINAGE (3)</span>
-            <span class="leg"><i class="sw" style="background:#38bdf8"></i>LONGRINES (4)</span>
+            <span class="leg"><i class="sw" style="background:#22c55e"></i>POUTRES RIVE (3)</span>
+            <span class="leg"><i class="sw" style="background:#38bdf8"></i>POUTRES INT. (4)</span>
             <span class="leg"><i class="sw" style="background:#e2e8f0"></i>COTATIONS (7)</span>
           </div>
           <div class="canvas-wrap"><svg id="svg" viewBox="0 0 820 440"></svg></div>
@@ -197,10 +176,10 @@
   <script>
     const $ = id => document.getElementById(id);
     const state = {
-      mode: "FOND",
+      mode: "R1",
       offPot: new Set(),
-      offCH: new Set(),
-      offLG: new Set()
+      offExt: new Set(),
+      offInt: new Set()
     };
 
     const parseNums = s => s.split(/[,;\s]+/).map(v => parseFloat(v.replace(",", "."))).filter(n => !Number.isNaN(n) && n > 0);
@@ -214,90 +193,7 @@
     const f2 = n => Number(n).toFixed(2);
     const f3 = n => Number(n).toFixed(3);
 
-    function unionRectsGrid(rects, eps = 1e-3) {
-      if (!rects.length) return [];
-      const snap = v => Math.round(v / eps) * eps;
-      const xs = [...new Set(rects.flatMap(r => [snap(r.x1), snap(r.x2)]))].sort((a, b) => a - b);
-      const ys = [...new Set(rects.flatMap(r => [snap(r.y1), snap(r.y2)]))].sort((a, b) => a - b);
-      const nx = xs.length - 1, ny = ys.length - 1;
-      if (nx <= 0 || ny <= 0) return [];
-
-      const occ = Array.from({ length: nx }, (_, ix) =>
-        Array.from({ length: ny }, (_, iy) => {
-          const cx = (xs[ix] + xs[ix + 1]) / 2;
-          const cy = (ys[iy] + ys[iy + 1]) / 2;
-          return rects.some(r =>
-            cx >= snap(r.x1) - eps && cx <= snap(r.x2) + eps &&
-            cy >= snap(r.y1) - eps && cy <= snap(r.y2) + eps
-          );
-        })
-      );
-
-      const segs = [];
-      for (let ix = 0; ix < nx; ix++) {
-        for (let iy = 0; iy < ny; iy++) {
-          if (!occ[ix][iy]) continue;
-          const x1 = xs[ix], x2 = xs[ix + 1], y1 = ys[iy], y2 = ys[iy + 1];
-          if (iy === 0 || !occ[ix][iy - 1]) segs.push({ x1, y1, x2, y2: y1 });
-          if (iy === ny - 1 || !occ[ix][iy + 1]) segs.push({ x1: x2, y1: y2, x2: x1, y2 });
-          if (ix === nx - 1 || !occ[ix + 1][iy]) segs.push({ x1: x2, y1, x2, y2 });
-          if (ix === 0 || !occ[ix - 1][iy]) segs.push({ x1, y1: y2, x2: x1, y2: y1 });
-        }
-      }
-
-      const used = new Array(segs.length).fill(false);
-      const loops = [];
-      for (let i = 0; i < segs.length; i++) {
-        if (used[i]) continue;
-        used[i] = true;
-        const poly = [{ x: segs[i].x1, y: segs[i].y1 }];
-        let cx = segs[i].x2, cy = segs[i].y2;
-        const sx = segs[i].x1, sy = segs[i].y1;
-        let guard = 0;
-        while ((Math.abs(cx - sx) > eps || Math.abs(cy - sy) > eps) && guard++ < 2000) {
-          poly.push({ x: cx, y: cy });
-          const next = segs.findIndex((s, idx) => !used[idx] && Math.abs(s.x1 - cx) < eps && Math.abs(s.y1 - cy) < eps);
-          if (next === -1) break;
-          used[next] = true;
-          cx = segs[next].x2;
-          cy = segs[next].y2;
-        }
-        if (poly.length >= 4) loops.push(poly);
-      }
-      return loops;
-    }
-
-    function clusterTouching(rects, tol = 0.05) {
-      const seen = new Array(rects.length).fill(false);
-      const groups = [];
-      for (let i = 0; i < rects.length; i++) {
-        if (seen[i]) continue;
-        seen[i] = true;
-        const q = [i], members = [];
-        while (q.length) {
-          const cur = q.shift();
-          members.push(rects[cur]);
-          for (let j = 0; j < rects.length; j++) {
-            if (seen[j]) continue;
-            const a = rects[cur], b = rects[j];
-            if (a.x1 <= b.x2 + tol && a.x2 >= b.x1 - tol && a.y1 <= b.y2 + tol && a.y2 >= b.y1 - tol) {
-              seen[j] = true;
-              q.push(j);
-            }
-          }
-        }
-        groups.push({
-          members,
-          x1: Math.min(...members.map(m => m.x1)),
-          y1: Math.min(...members.map(m => m.y1)),
-          x2: Math.max(...members.map(m => m.x2)),
-          y2: Math.max(...members.map(m => m.y2))
-        });
-      }
-      return groups;
-    }
-
-    function computeModel() {
+    function computeCoffrage() {
       const dx = parseNums($("dx").value);
       const dy = parseNums($("dy").value);
       const xCoords = cumSum(dx.length ? dx : [4]);
@@ -307,46 +203,28 @@
 
       const potW = parseFloat($("potW").value) || 0.2;
       const potH = parseFloat($("potH").value) || 0.2;
-      const semW = parseFloat($("semW").value) || 1.2;
-      const semH = parseFloat($("semH").value) || 1.2;
-      const chW = parseFloat($("chW").value) || 0.4;
-      const lgW = parseFloat($("lgW").value) || 0.2;
-      const isEx = $("semPose").value === "EXCENTREE";
-      const mergeSJ = $("mergeSJ").checked;
+      const extW = parseFloat($("beamExtW").value) || 0.3;
+      const extH = parseFloat($("beamExtH").value) || 0.5;
+      const intW = parseFloat($("beamIntW").value) || 0.2;
+      const intH = parseFloat($("beamIntH").value) || 0.45;
+      const op = parseNums($("opening").value);
+      const openW = op[0] || 1.2;
+      const openH = op[1] || 2.4;
 
       const nodeIds = [];
       const poteaux = [];
-      const semRects = [];
-
       for (let i = 0; i < xCoords.length; i++) {
         for (let j = 0; j < yCoords.length; j++) {
           const id = `${colName(i)}${j + 1}`;
           nodeIds.push(id);
           if (state.offPot.has(id)) continue;
-
           const x = xCoords[i], y = yCoords[j];
           let px = x, py = y;
           if (Math.abs(x - xMin) < 1e-6) px = xMin + potW / 2;
           else if (Math.abs(x - xMax) < 1e-6) px = xMax - potW / 2;
           if (Math.abs(y - yMin) < 1e-6) py = yMin + potH / 2;
           else if (Math.abs(y - yMax) < 1e-6) py = yMax - potH / 2;
-
           poteaux.push({ id, x1: px - potW / 2, y1: py - potH / 2, x2: px + potW / 2, y2: py + potH / 2, cx: px, cy: py });
-
-          if (state.mode === "FOND") {
-            let sx = isEx ? px : x, sy = isEx ? py : y;
-            if (isEx) {
-              if (Math.abs(x - xMin) < 1e-6) sx = xMin + semW / 2;
-              else if (Math.abs(x - xMax) < 1e-6) sx = xMax - semW / 2;
-              if (Math.abs(y - yMin) < 1e-6) sy = yMin + semH / 2;
-              else if (Math.abs(y - yMax) < 1e-6) sy = yMax - semH / 2;
-            }
-            semRects.push({
-              id, x1: sx - semW / 2, y1: sy - semH / 2, x2: sx + semW / 2, y2: sy + semH / 2,
-              cx: sx, cy: sy,
-              edge: Math.abs(x - xMax) < 1e-6 ? "R" : Math.abs(x - xMin) < 1e-6 ? "L" : Math.abs(y - yMin) < 1e-6 ? "B" : "T"
-            });
-          }
         }
       }
 
@@ -359,102 +237,73 @@
         return ps.length ? ps.reduce((a, b) => a + b.cy, 0) / ps.length : y;
       });
 
-      const chList = [];
-      if (state.mode === "FOND") {
-        const sides = [
-          { key: "N", x1: xMin, y1: yMax - chW, x2: xMax, y2: yMax, rot: 0 },
-          { key: "S", x1: xMin, y1: yMin, x2: xMax, y2: yMin + chW, rot: 0 },
-          { key: "W", x1: xMin, y1: yMin, x2: xMin + chW, y2: yMax, rot: 90 },
-          { key: "E", x1: xMax - chW, y1: yMin, x2: xMax, y2: yMax, rot: 90 }
-        ];
-        for (const s of sides) {
-          if (!state.offCH.has(s.key)) chList.push({ ...s, label: `CH<${f2(chW)}*0.25>` });
-        }
-      } else {
-        const ext = parseFloat($("beamExt").value) || 0.3;
-        if (!state.offCH.has("EXT")) {
-          chList.push({ key: "EXT", x1: xMin, y1: yMin, x2: xMax, y2: yMax, inner: ext, rot: 0, label: `P<${f2(ext)}>` });
-        }
+      const extBeams = [];
+      const extSides = [
+        { key: "N", x1: xMin, y1: yMax - extW, x2: xMax, y2: yMax, rot: 0, len: xMax - xMin },
+        { key: "S", x1: xMin, y1: yMin, x2: xMax, y2: yMin + extW, rot: 0, len: xMax - xMin },
+        { key: "W", x1: xMin, y1: yMin, x2: xMin + extW, y2: yMax, rot: 90, len: yMax - yMin },
+        { key: "E", x1: xMax - extW, y1: yMin, x2: xMax, y2: yMax, rot: 90, len: yMax - yMin }
+      ];
+      for (const s of extSides) {
+        if (state.offExt.has(s.key)) continue;
+        extBeams.push({
+          ...s,
+          label: `PR-${s.key} ${f2(extW)}x${f2(extH)} (L=${f2(s.len)})`
+        });
       }
 
-      const lgList = [];
-      const lgMeta = [];
-      const thick = state.mode === "FOND" ? lgW : (parseFloat($("beamInt").value) || 0.2);
+      const intBeams = [];
+      const intMeta = [];
       for (let j = 1; j < yCoords.length - 1; j++) {
         for (let i = 0; i < xCoords.length - 1; i++) {
-          const key = `H_${j + 1}_${i}`;
-          lgMeta.push({ key, short: `LG${j + 1}(${colName(i)}-${colName(i + 1)})` });
-          if (state.offLG.has(key)) continue;
+          const key = `BH_${j + 1}_${colName(i)}${colName(i + 1)}`;
+          intMeta.push({ key, short: `PI${j + 1}(${colName(i)}-${colName(i + 1)})` });
+          if (state.offInt.has(key)) continue;
           const y = rowCenters[j];
-          lgList.push({ key, dir: "H", x1: colCenters[i], y1: y - thick / 2, x2: colCenters[i + 1], y2: y + thick / 2, label: `LG${j + 1}<${f2(thick)}>` });
+          const len = Math.abs(colCenters[i + 1] - colCenters[i]);
+          intBeams.push({
+            key, dir: "H",
+            x1: colCenters[i], y1: y - intW / 2, x2: colCenters[i + 1], y2: y + intW / 2,
+            label: `PI ${f2(intW)}x${f2(intH)} L=${f2(len)}`
+          });
         }
       }
-      if (state.mode === "FOND") {
-        for (let i = 1; i < xCoords.length - 1; i++) {
-          for (let j = 0; j < yCoords.length - 1; j++) {
-            const key = `V_${colName(i)}_${j}`;
-            lgMeta.push({ key, short: `LG${colName(i)}(${j + 1}-${j + 2})` });
-            if (state.offLG.has(key)) continue;
-            const x = colCenters[i];
-            lgList.push({ key, dir: "V", x1: x - thick / 2, y1: rowCenters[j], x2: x + thick / 2, y2: rowCenters[j + 1], label: `LG${colName(i)}<${f2(thick)}>` });
-          }
-        }
-      }
-
-      const semPolys = [];
-      if (state.mode === "FOND") {
-        if (mergeSJ) {
-          let sjIdx = 0;
-          for (const g of clusterTouching(semRects, 0.05)) {
-            if (g.members.length === 1) {
-              const m = g.members[0];
-              semPolys.push({
-                kind: "S",
-                pts: [{ x: m.x1, y: m.y1 }, { x: m.x2, y: m.y1 }, { x: m.x2, y: m.y2 }, { x: m.x1, y: m.y2 }],
-                label: `S<${f2(semW)}*${f2(semH)}>`,
-                cx: m.cx, cy: m.cy, edge: m.edge
-              });
-            } else {
-              sjIdx++;
-              const loops = unionRectsGrid(g.members);
-              const w = g.x2 - g.x1, h = g.y2 - g.y1;
-              for (const pts of loops) {
-                semPolys.push({
-                  kind: "SJ", pts,
-                  label: `SJ${sjIdx}<${f2(w)}*${f2(h)}>`,
-                  cx: (g.x1 + g.x2) / 2, cy: (g.y1 + g.y2) / 2,
-                  edge: g.members.some(m => m.edge === "B") ? "B" : g.members.some(m => m.edge === "T") ? "T" : "C"
-                });
-              }
-            }
-          }
-        } else {
-          for (const m of semRects) {
-            semPolys.push({
-              kind: "S",
-              pts: [{ x: m.x1, y: m.y1 }, { x: m.x2, y: m.y1 }, { x: m.x2, y: m.y2 }, { x: m.x1, y: m.y2 }],
-              label: `S<${f2(semW)}*${f2(semH)}>`,
-              cx: m.cx, cy: m.cy, edge: m.edge
-            });
-          }
+      for (let i = 1; i < xCoords.length - 1; i++) {
+        for (let j = 0; j < yCoords.length - 1; j++) {
+          const key = `BV_${colName(i)}_${j + 1}${j + 2}`;
+          intMeta.push({ key, short: `PI${colName(i)}(${j + 1}-${j + 2})` });
+          if (state.offInt.has(key)) continue;
+          const x = colCenters[i];
+          const len = Math.abs(rowCenters[j + 1] - rowCenters[j]);
+          intBeams.push({
+            key, dir: "V",
+            x1: x - intW / 2, y1: rowCenters[j], x2: x + intW / 2, y2: rowCenters[j + 1],
+            label: `PI ${f2(intW)}x${f2(intH)} L=${f2(len)}`
+          });
         }
       }
 
-      return { xCoords, yCoords, xMin, xMax, yMin, yMax, colCenters, rowCenters, nodeIds, poteaux, chList, lgList, lgMeta, semPolys };
+      const tremie = {
+        x1: xMax - openW - 0.25,
+        y1: yMax - openH - 0.25,
+        x2: xMax - 0.25,
+        y2: yMax - 0.25,
+        label: `TREMIE ${f2(openW)}x${f2(openH)}`
+      };
+
+      return { xCoords, yCoords, xMin, xMax, yMin, yMax, colCenters, rowCenters, nodeIds, poteaux, extBeams, intBeams, intMeta, tremie };
     }
 
     function renderAll() {
-      const m = computeModel();
-      const cmd = ($("cmd").value || "PLANPRO").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "") || "PLANPRO";
+      const m = computeCoffrage();
+      const cmd = ($("cmd").value || "COFFR1").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "") || "COFFR1";
       const ltscale = parseFloat($("ltscale").value) || 0.6;
       const dimdec = parseInt($("dimdec").value, 10) || 2;
       const showAxes = $("showAxes").checked;
       const showLabels = $("showLabels").checked;
       const solidPot = $("solidPot").checked;
       const showDims = $("showDims").checked;
-      const vep = state.mode === "FOND" && $("vep").checked;
 
-      // 1) SVG
       const svg = $("svg");
       const w = Math.max(m.xMax - m.xMin, 1), h = Math.max(m.yMax - m.yMin, 1);
       const scale = Math.min(620 / w, 270 / h);
@@ -482,67 +331,55 @@
         });
       }
 
-      for (const sp of m.semPolys) {
-        const pts = sp.pts.map(p => `${tx(p.x)},${ty(p.y)}`).join(" ");
-        g += `<polygon points="${pts}" fill="#fb923c" fill-opacity="${sp.kind === "SJ" ? "0.20" : "0.08"}" stroke="#fb923c" stroke-width="${sp.kind === "SJ" ? "2.1" : "1.4"}"/>`;
+      for (const b of m.extBeams) {
+        g += `<rect data-ext="${b.key}" style="cursor:pointer" x="${tx(b.x1)}" y="${ty(b.y2)}" width="${Math.max(1.5, (b.x2 - b.x1) * scale)}" height="${Math.max(1.5, (b.y2 - b.y1) * scale)}" fill="#22c55e" fill-opacity="0.18" stroke="#22c55e" stroke-width="1.8"/>`;
       }
-      for (const c of m.chList) {
-        g += `<rect data-ch="${c.key}" style="cursor:pointer" x="${tx(c.x1)}" y="${ty(c.y2)}" width="${(c.x2 - c.x1) * scale}" height="${(c.y2 - c.y1) * scale}" fill="#22c55e" fill-opacity="0.10" stroke="#22c55e" stroke-width="1.8"/>`;
+      for (const b of m.intBeams) {
+        g += `<rect data-int="${b.key}" style="cursor:pointer" x="${tx(b.x1)}" y="${ty(b.y2)}" width="${Math.max(1.5, (b.x2 - b.x1) * scale)}" height="${Math.max(1.5, (b.y2 - b.y1) * scale)}" fill="#38bdf8" fill-opacity="0.28" stroke="#38bdf8" stroke-width="1.2"/>`;
       }
-      for (const l of m.lgList) {
-        g += `<rect data-lg="${l.key}" style="cursor:pointer" x="${tx(l.x1)}" y="${ty(l.y2)}" width="${Math.max(1.5, (l.x2 - l.x1) * scale)}" height="${Math.max(1.5, (l.y2 - l.y1) * scale)}" fill="#38bdf8" fill-opacity="0.35" stroke="#38bdf8" stroke-width="1"/>`;
-      }
+      g += `<rect x="${tx(m.tremie.x1)}" y="${ty(m.tremie.y2)}" width="${(m.tremie.x2 - m.tremie.x1) * scale}" height="${(m.tremie.y2 - m.tremie.y1) * scale}" fill="none" stroke="#e879f9" stroke-dasharray="4,3" stroke-width="1.3"/>`;
       for (const p of m.poteaux) {
         g += `<rect data-pot="${p.id}" style="cursor:pointer" x="${tx(p.x1)}" y="${ty(p.y2)}" width="${(p.x2 - p.x1) * scale}" height="${(p.y2 - p.y1) * scale}" fill="#ef4444"/>`;
       }
       if (showLabels) {
-        for (const sp of m.semPolys) {
-          g += `<text x="${tx(sp.cx)}" y="${ty(sp.cy)}" fill="#fed7aa" font-size="8.5" text-anchor="middle" dominant-baseline="central">${sp.label}</text>`;
+        for (const b of m.extBeams) {
+          const cx = tx((b.x1 + b.x2) / 2), cy = ty((b.y1 + b.y2) / 2);
+          const rot = b.rot === 90 ? ` transform="rotate(-90 ${cx} ${cy})"` : "";
+          g += `<text x="${cx}" y="${cy}" fill="#86efac" font-size="8" text-anchor="middle" dominant-baseline="central"${rot}>${b.label}</text>`;
         }
+        for (const b of m.intBeams) {
+          const cx = tx((b.x1 + b.x2) / 2), cy = ty((b.y1 + b.y2) / 2);
+          const rot = b.dir === "V" ? ` transform="rotate(-90 ${cx} ${cy})"` : "";
+          g += `<text x="${cx}" y="${cy}" fill="#7dd3fc" font-size="7.5" text-anchor="middle" dominant-baseline="central"${rot}>${b.label}</text>`;
+        }
+        g += `<text x="${tx((m.tremie.x1 + m.tremie.x2) / 2)}" y="${ty((m.tremie.y1 + m.tremie.y2) / 2)}" fill="#f5d0fe" font-size="8.5" text-anchor="middle" dominant-baseline="central">${m.tremie.label}</text>`;
       }
       svg.innerHTML = g;
 
-      // 2) Toggles
-      const chKeys = state.mode === "FOND" ? ["N", "S", "W", "E"] : ["EXT"];
       $("toggles").innerHTML = `
         <div class="t-row"><span class="t-lbl">Poteaux:</span>${m.nodeIds.map(id => `<button class="chip ${state.offPot.has(id) ? "off" : ""}" data-pot="${id}">${id}</button>`).join("")}</div>
-        <div class="t-row"><span class="t-lbl">Chaînage:</span>${chKeys.map(k => `<button class="chip ${state.offCH.has(k) ? "off" : ""}" data-ch="${k}">${k}</button>`).join("")}</div>
-        <div class="t-row"><span class="t-lbl">Longrines:</span>${m.lgMeta.map(x => `<button class="chip ${state.offLG.has(x.key) ? "off" : ""}" data-lg="${x.key}">${x.short}</button>`).join("")}</div>
+        <div class="t-row"><span class="t-lbl">Poutres rive:</span>${["N", "S", "W", "E"].map(k => `<button class="chip ${state.offExt.has(k) ? "off" : ""}" data-ext="${k}">${k}</button>`).join("")}</div>
+        <div class="t-row"><span class="t-lbl">Poutres int.:</span>${m.intMeta.map(x => `<button class="chip ${state.offInt.has(x.key) ? "off" : ""}" data-int="${x.key}">${x.short}</button>`).join("")}</div>
       `;
 
       document.querySelectorAll("[data-pot]").forEach(el => el.onclick = () => { const k = el.dataset.pot; state.offPot.has(k) ? state.offPot.delete(k) : state.offPot.add(k); renderAll(); });
-      document.querySelectorAll("[data-ch]").forEach(el => el.onclick = () => { const k = el.dataset.ch; state.offCH.has(k) ? state.offCH.delete(k) : state.offCH.add(k); renderAll(); });
-      document.querySelectorAll("[data-lg]").forEach(el => el.onclick = () => { const k = el.dataset.lg; state.offLG.has(k) ? state.offLG.delete(k) : state.offLG.add(k); renderAll(); });
+      document.querySelectorAll("[data-ext]").forEach(el => el.onclick = () => { const k = el.dataset.ext; state.offExt.has(k) ? state.offExt.delete(k) : state.offExt.add(k); renderAll(); });
+      document.querySelectorAll("[data-int]").forEach(el => el.onclick = () => { const k = el.dataset.int; state.offInt.has(k) ? state.offInt.delete(k) : state.offInt.add(k); renderAll(); });
 
-      // 3) AutoLISP
       let body = "";
-      for (const sp of m.semPolys) {
-        const ptsLisp = sp.pts.map(p => `'(${f3(p.x)} ${f3(p.y)})`).join(" ");
-        body += `  (draw-poly "SEMELLES" (list ${ptsLisp}))\n`;
-        if (showLabels) body += `  (add-txt ${f2(sp.cx)} ${f2(sp.cy)} "${sp.label}" 0.12 "SEMELLES" 30 0.0)\n`;
+      for (const b of m.extBeams) {
+        body += `  (draw-rect "POUTRES_RIVE" ${f3(b.x1)} ${f3(b.y1)} ${f3(b.x2)} ${f3(b.y2)})\n`;
+        if (showLabels) body += `  (add-txt ${f2((b.x1 + b.x2) / 2)} ${f2((b.y1 + b.y2) / 2)} "${b.label}" 0.12 "POUTRES_RIVE" 3 ${b.rot}.0)\n`;
       }
-      for (const c of m.chList) {
-        body += `  (draw-rect "CHAINAGE" ${f3(c.x1)} ${f3(c.y1)} ${f3(c.x2)} ${f3(c.y2)})\n`;
-        if (c.inner) {
-          body += `  (draw-rect "CHAINAGE" ${f3(c.x1 + c.inner)} ${f3(c.y1 + c.inner)} ${f3(c.x2 - c.inner)} ${f3(c.y2 - c.inner)})\n`;
-        }
-        if (showLabels) {
-          const cx = (c.x1 + c.x2) / 2, cy = (c.y1 + c.y2) / 2;
-          body += `  (add-txt ${f2(cx)} ${f2(cy)} "${c.label}" 0.14 "CHAINAGE" 3 ${c.rot}.0)\n`;
-        }
+      for (const b of m.intBeams) {
+        body += `  (draw-rect "POUTRES_INT" ${f3(b.x1)} ${f3(b.y1)} ${f3(b.x2)} ${f3(b.y2)})\n`;
+        if (showLabels) body += `  (add-txt ${f2((b.x1 + b.x2) / 2)} ${f2((b.y1 + b.y2) / 2)} "${b.label}" 0.11 "POUTRES_INT" 4 ${b.dir === "V" ? "90.0" : "0.0"})\n`;
       }
-      for (const l of m.lgList) {
-        body += `  (draw-rect "LONGRINES" ${f3(l.x1)} ${f3(l.y1)} ${f3(l.x2)} ${f3(l.y2)})\n`;
-        if (showLabels) {
-          const cx = (l.x1 + l.x2) / 2, cy = (l.y1 + l.y2) / 2;
-          body += `  (add-txt ${f2(cx)} ${f2(cy)} "${l.label}" 0.11 "LONGRINES" 4 ${l.dir === "V" ? "90.0" : "0.0"})\n`;
-        }
-      }
+      body += `  (draw-rect "TREMIE" ${f3(m.tremie.x1)} ${f3(m.tremie.y1)} ${f3(m.tremie.x2)} ${f3(m.tremie.y2)})\n`;
+      if (showLabels) body += `  (add-txt ${f2((m.tremie.x1 + m.tremie.x2) / 2)} ${f2((m.tremie.y1 + m.tremie.y2) / 2)} "${m.tremie.label}" 0.14 "TREMIE" 6 0.0)\n`;
+
       for (const p of m.poteaux) {
         body += `  (draw-pot ${f3(p.x1)} ${f3(p.y1)} ${f3(p.x2)} ${f3(p.y2)} ${solidPot ? "T" : "nil"})\n`;
-      }
-      if (vep) {
-        body += `  (add-line ${f2(m.xMax - 0.8)} ${f2(m.yMax - 0.8)} ${f2(m.xMax - 0.8)} ${f2(m.yMin - 0.8)} "AXES" 6)\n`;
       }
       if (showAxes) {
         const ext = 2.2, r = 0.40;
@@ -576,7 +413,7 @@
         }
       }
 
-      $("code").value = `(defun c:${cmd} (/ ensure-layer draw-rect draw-poly draw-pot add-line add-txt add-circle old-os)
+      $("code").value = `(defun c:${cmd} (/ ensure-layer draw-rect draw-pot add-line add-txt add-circle old-os)
   (defun ensure-layer (name col / ld)
     (if (not (tblsearch "LAYER" name))
       (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord")
@@ -589,10 +426,6 @@
   (defun draw-rect (lay x1 y1 x2 y2)
     (entmake (list '(0 . "LWPOLYLINE") (cons 8 lay) '(100 . "AcDbEntity") '(100 . "AcDbPolyline") '(90 . 4) '(70 . 1)
       (cons 10 (list x1 y1)) (cons 10 (list x2 y1)) (cons 10 (list x2 y2)) (cons 10 (list x1 y2)))))
-  (defun draw-poly (lay pts / el)
-    (setq el (list '(0 . "LWPOLYLINE") (cons 8 lay) '(100 . "AcDbEntity") '(100 . "AcDbPolyline") (cons 90 (length pts)) '(70 . 1)))
-    (foreach p pts (setq el (append el (list (cons 10 p)))))
-    (entmake el))
   (defun draw-pot (x1 y1 x2 y2 is-solid)
     (if is-solid
       (entmake (list '(0 . "SOLID") '(8 . "POTEAUX") (list 10 x1 y1 0.0) (list 11 x2 y1 0.0) (list 12 x1 y2 0.0) (list 13 x2 y2 0.0)))
@@ -610,15 +443,15 @@
   (setvar "CELTSCALE" 1.0)
   (setvar "DIMDEC" ${dimdec})
   (ensure-layer "AXES" 6)
-  (ensure-layer "SEMELLES" 30)
   (ensure-layer "POTEAUX" 1)
-  (ensure-layer "CHAINAGE" 3)
-  (ensure-layer "LONGRINES" 4)
+  (ensure-layer "POUTRES_RIVE" 3)
+  (ensure-layer "POUTRES_INT" 4)
+  (ensure-layer "TREMIE" 6)
   (ensure-layer "COTATIONS" 7)
 ${body}  (setvar "OSMODE" old-os)
   (vl-catch-all-apply '(lambda () (command "_.ZOOM" "_E")))
   (command "_.REGEN")
-  (princ "\\n${cmd} OK.")
+  (princ "\\n${cmd} (${state.mode}) OK.")
   (princ))`;
     }
 
@@ -627,18 +460,17 @@ ${body}  (setvar "OSMODE" old-os)
         document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         state.mode = btn.dataset.mode;
-        $("fondControls").classList.toggle("hidden", state.mode !== "FOND");
-        $("coffControls").classList.toggle("hidden", state.mode === "FOND");
+        $("cmd").value = state.mode === "R1" ? "COFFR1" : "COFFR2";
         renderAll();
       };
     });
     document.querySelectorAll("input, select").forEach(el => el.addEventListener("input", renderAll));
-    $("resetBtn").onclick = () => { state.offPot.clear(); state.offCH.clear(); state.offLG.clear(); renderAll(); };
+    $("resetBtn").onclick = () => { state.offPot.clear(); state.offExt.clear(); state.offInt.clear(); renderAll(); };
     $("copyBtn").onclick = () => { navigator.clipboard.writeText($("code").value); $("copyBtn").textContent = "Copié"; setTimeout(() => $("copyBtn").textContent = "Copier", 1200); };
     $("dlBtn").onclick = () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([$("code").value], { type: "text/plain;charset=utf-8" }));
-      a.download = `${($("cmd").value || "planpro").toLowerCase()}.lsp`;
+      a.download = `${($("cmd").value || "coffrage").toLowerCase()}.lsp`;
       a.click();
     };
 
