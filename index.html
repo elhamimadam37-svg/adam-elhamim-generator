@@ -97,7 +97,7 @@
     <div class="top">
       <div>
         <h1>Générateur AutoLISP — AutoCAD 2024</h1>
-        <div class="sub">Centrage exact des LG sur leurs axes • Poteaux (+S) • Chaînage • SJ</div>
+        <div class="sub">LG nommées par axe exact (X / Y) • Poteaux (+S) • Chaînage • SJ</div>
       </div>
       <div class="tabs">
         <button class="tab active" data-mode="FOND">Plan de Fondation</button>
@@ -155,8 +155,8 @@
               </div>
             </label>
           </div>
-          <label>Noms personnalisés (ex: SJ1=SJ_EXT)
-            <input id="customNames" value="" placeholder="Ex: SJ1=SJ_EXT" />
+          <label>Noms personnalisés (ex: SJ1=SJ_EXT, LG2=LG_Y2)
+            <input id="customNames" value="" placeholder="Ex: SJ1=SJ_EXT, LG2=LG_Y2" />
           </label>
           <div class="checks">
             <label class="chk"><input id="semContinue" type="checkbox" checked /> Semelle continue (SJ)</label>
@@ -260,6 +260,11 @@
       };
     }
 
+    function resolveAxisLGName(baseKey, customMap) {
+      const upper = baseKey.toUpperCase();
+      return customMap[upper] || upper;
+    }
+
     function getPoteauPos(x, y, xMin, xMax, yMin, yMax, potB, potH) {
       let px = x, py = y;
       if (Math.abs(x - xMin) < 1e-6) px = xMin + potB / 2;
@@ -360,7 +365,6 @@
       const customMap = parseCustomNames();
       const getSJName = createNameRegistry("SJ", customMap);
       const getCHName = createNameRegistry("CH", customMap);
-      const getLGName = createNameRegistry("LG", customMap);
 
       const xListLisp = `'(${xCoords.map(n => n.toFixed(2)).join(" ")})`;
       const yListLisp = `'(${yCoords.map(n => n.toFixed(2)).join(" ")})`;
@@ -433,17 +437,18 @@
           svgItems.ch.push(s);
         }
 
-        // Tronçons LG horizontaux : centrés exactement sur l'axe yCoords[j]
+        // Tronçons LG horizontaux : nommés selon l'axe Y réel (j + 1)
         for (let j = 1; j < yCoords.length - 1; j++) {
           const axisY = j + 1;
+          const lgName = resolveAxisLGName(`LG${axisY}`, customMap);
           for (let i = 0; i < xCoords.length - 1; i++) {
-            const segKey = `HX_${axisY}_${axisColLabel(i)}-${axisColLabel(i + 1)}`;
-            const labelShort = `LG${axisY} ${axisColLabel(i)}-${axisColLabel(i + 1)}`;
+            const segKey = `HX_Y${axisY}_${axisColLabel(i)}-${axisColLabel(i + 1)}`;
+            const labelShort = `LG${axisY} (${axisColLabel(i)}-${axisColLabel(i + 1)})`;
             lgSegmentsMeta.push({ key: segKey, labelShort });
             if (disabledLGSeg.has(segKey)) continue;
 
             const y = yCoords[j];
-            const lgTag = `LG<${fmt2(lgW)}*${fmt2(lgH)}>`;
+            const lgTag = `${lgName}<${fmt2(lgW)}*${fmt2(lgH)}>`;
             body += `  (draw-rect "LONGRINES" ${xCoords[i]} ${(y - lgW / 2).toFixed(3)} ${xCoords[i + 1]} ${(y + lgW / 2).toFixed(3)})\n`;
             if (tags) {
               emitTag((xCoords[i] + xCoords[i + 1]) / 2, y, lgTag, 0.14, "LONGRINES", 4, 0, "#38bdf8", 8);
@@ -451,17 +456,19 @@
             svgItems.lg.push({ key: segKey, x1: xCoords[i], y1: y - lgW / 2, x2: xCoords[i + 1], y2: y + lgW / 2, label: lgTag });
           }
         }
-        // Tronçons LG verticaux : centrés exactement sur l'axe xCoords[i]
+        // Tronçons LG verticaux : nommés selon l'axe X réel (i + 1)
         for (let i = 1; i < xCoords.length - 1; i++) {
+          const axisX = i + 1;
           const colLbl = axisColLabel(i);
+          const lgName = resolveAxisLGName(`LG${axisX}`, customMap);
           for (let j = 0; j < yCoords.length - 1; j++) {
-            const segKey = `VY_${colLbl}_${j + 1}-${j + 2}`;
-            const labelShort = `LG${colLbl} ${j + 1}-${j + 2}`;
+            const segKey = `VY_X${axisX}_${j + 1}-${j + 2}`;
+            const labelShort = `LG${axisX}/${colLbl} (${j + 1}-${j + 2})`;
             lgSegmentsMeta.push({ key: segKey, labelShort });
             if (disabledLGSeg.has(segKey)) continue;
 
             const x = xCoords[i];
-            const lgTag = `LG<${fmt2(lgW)}*${fmt2(lgH)}>`;
+            const lgTag = `${lgName}<${fmt2(lgW)}*${fmt2(lgH)}>`;
             body += `  (draw-rect "LONGRINES" ${(x - lgH / 2).toFixed(3)} ${yCoords[j]} ${(x + lgH / 2).toFixed(3)} ${yCoords[j + 1]})\n`;
             if (tags) {
               emitTag(x, (yCoords[j] + yCoords[j + 1]) / 2, lgTag, 0.14, "LONGRINES", 4, 90, "#38bdf8", 8);
@@ -565,15 +572,15 @@
 
         for (let j = 1; j < yCoords.length - 1; j++) {
           const axisY = j + 1;
+          const lgName = resolveAxisLGName(`LG${axisY}`, customMap);
           for (let i = 0; i < xCoords.length - 1; i++) {
-            const segKey = `HX_${axisY}_${axisColLabel(i)}-${axisColLabel(i + 1)}`;
-            const labelShort = `P${axisY} ${axisColLabel(i)}-${axisColLabel(i + 1)}`;
+            const segKey = `HX_Y${axisY}_${axisColLabel(i)}-${axisColLabel(i + 1)}`;
+            const labelShort = `P${axisY} (${axisColLabel(i)}-${axisColLabel(i + 1)})`;
             lgSegmentsMeta.push({ key: segKey, labelShort });
             if (disabledLGSeg.has(segKey)) continue;
 
             const y = yCoords[j];
             const len = Math.abs(xCoords[i + 1] - xCoords[i]);
-            const lgName = getLGName(`LG_${fmt2(pInt)}_${fmt2(len)}`);
             const lgTag = `${lgName}<${fmt2(pInt)}*${fmt2(len)}>`;
             body += `  (draw-rect "LONGRINES" ${xCoords[i]} ${(y - pInt / 2).toFixed(3)} ${xCoords[i + 1]} ${(y + pInt / 2).toFixed(3)})\n`;
             if (tags) {
