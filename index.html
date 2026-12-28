@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AutoLISP Studio — Coffrage RDC, R+1 &amp; R+2</title>
+  <title>AutoLISP Studio — Fondation &amp; Coffrage</title>
   <style>
     :root {
       --bg: #090e1a;
@@ -68,7 +68,7 @@
     .canvas-wrap {
       background: #060a12; border: 1px solid var(--line); border-radius: 10px; padding: 8px;
     }
-    svg { width: 100%; height: 440px; display: block; }
+    svg { width: 100%; height: 520px; display: block; }
     .toggles {
       display: grid; gap: 8px; background: #0a1020; border: 1px solid var(--line); border-radius: 10px; padding: 10px;
     }
@@ -79,23 +79,18 @@
       padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;
     }
     .chip.off { background: #2c1218; border-color: var(--err); color: #fda4af; text-decoration: line-through; }
-    textarea {
-      width: 100%; min-height: 330px; resize: vertical; border-radius: 10px;
-      border: 1px solid var(--line); background: #060a12; color: #cbe6ff;
-      padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
-    }
   </style>
 </head>
 <body>
   <div class="app">
     <header class="header">
       <div>
-        <h1 class="title">AutoLISP Studio — Coffrage RDC, R+1 &amp; R+2</h1>
-        <div class="subtitle">Poutres de rive alignées au nu extérieur des poteaux (logique chaînage) • Poutres int. sur axes intérieurs</div>
+        <h1 class="title">AutoLISP Studio — Fondation &amp; Coffrage</h1>
+        <div class="subtitle">Plan de Fondation (Semelles, CH, LG, Poteaux) • Coffrage R+1 &amp; R+2</div>
       </div>
       <div class="modes">
-        <button class="mode-btn" data-mode="RDC">Coffrage RDC</button>
-        <button class="mode-btn active" data-mode="R1">Coffrage R+1</button>
+        <button class="mode-btn active" data-mode="FOND">Fondation</button>
+        <button class="mode-btn" data-mode="R1">Coffrage R+1</button>
         <button class="mode-btn" data-mode="R2">Coffrage R+2</button>
       </div>
     </header>
@@ -108,7 +103,7 @@
           <label>Travées Y (m)<input id="dy" value="2.95, 0.90, 2.35, 3.60" /></label>
         </div>
         <div class="row2">
-          <label>Commande LISP<input id="cmd" value="COFFR1" /></label>
+          <label>Commande LISP<input id="cmd" value="FOND8X10" /></label>
           <label>LTSCALE / DIMDEC
             <div class="row2">
               <input id="ltscale" type="number" step="0.1" value="0.6" />
@@ -117,30 +112,38 @@
           </label>
         </div>
 
-        <div class="sec">2. Poteaux</div>
+        <div class="sec">2. Poteaux &amp; Semelles</div>
         <div class="row2">
           <label>Largeur P (m)<input id="potW" type="number" step="0.05" value="0.20" /></label>
           <label>Longueur P (m)<input id="potH" type="number" step="0.05" value="0.20" /></label>
         </div>
-
-        <div class="sec">3. Poutres (b × h m) &amp; Trémie</div>
         <div class="row2">
-          <label>Poutre rive b (m)<input id="beamExtW" type="number" step="0.05" value="0.30" /></label>
-          <label>Poutre rive h (m)<input id="beamExtH" type="number" step="0.05" value="0.50" /></label>
+          <label>Semelle L (m)<input id="semW" type="number" step="0.1" value="1.20" /></label>
+          <label>Semelle l (m)<input id="semH" type="number" step="0.1" value="1.20" /></label>
         </div>
         <div class="row2">
-          <label>Poutre int. b (m)<input id="beamIntW" type="number" step="0.05" value="0.20" /></label>
-          <label>Poutre int. h (m)<input id="beamIntH" type="number" step="0.05" value="0.45" /></label>
-        </div>
-        <div class="row2">
+          <label>Décalage exc. (m)<input id="dec" type="number" step="0.05" value="0.45" /></label>
           <label>Ép. Dalle (m)<input id="slabH" type="number" step="0.01" value="0.20" /></label>
+        </div>
+
+        <div class="sec">3. Chaînage / Poutres (b × h m)</div>
+        <div class="row2">
+          <label>Rive / CH b (m)<input id="beamExtW" type="number" step="0.05" value="0.30" /></label>
+          <label>Rive / CH h (m)<input id="beamExtH" type="number" step="0.05" value="0.50" /></label>
+        </div>
+        <div class="row2">
+          <label>Int. / LG b (m)<input id="beamIntW" type="number" step="0.05" value="0.20" /></label>
+          <label>Int. / LG h (m)<input id="beamIntH" type="number" step="0.05" value="0.45" /></label>
+        </div>
+        <div class="row2">
           <label>Trémie (L,l m)<input id="opening" value="1.2, 2.4" /></label>
+          <label>Option<select id="edgeEx"><option value="1" selected>Excentrement rive</option><option value="0">Centré</option></select></label>
         </div>
 
         <div class="sec">4. Calques &amp; Cotations</div>
         <div class="checks">
           <label class="check"><input id="showAxes" type="checkbox" checked /> Axes + bulles</label>
-          <label class="check"><input id="showLabels" type="checkbox" checked /> Cotes poutres</label>
+          <label class="check"><input id="showLabels" type="checkbox" checked /> Cotes / labels</label>
           <label class="check"><input id="showPotNames" type="checkbox" checked /> Noms poteaux</label>
           <label class="check"><input id="solidPot" type="checkbox" checked /> Poteaux SOLID</label>
           <label class="check"><input id="showDims" type="checkbox" checked /> Cotations</label>
@@ -156,21 +159,17 @@
 
       <section style="display:grid; gap:14px;">
         <div class="panel">
-          <div class="sec">Aperçu 2D (Sans semelles • Clic pour activer/désactiver)</div>
+          <div class="sec">Aperçu 2D (Clic pour activer/désactiver)</div>
           <div class="legend">
             <span class="leg"><i class="sw" style="background:#e879f9"></i>AXES (6)</span>
+            <span class="leg"><i class="sw" style="background:#facc15"></i>SEMELLES (2)</span>
             <span class="leg"><i class="sw" style="background:#ef4444"></i>POTEAUX (1)</span>
-            <span class="leg"><i class="sw" style="background:#22c55e"></i>POUTRES RIVE (3)</span>
-            <span class="leg"><i class="sw" style="background:#38bdf8"></i>POUTRES INT. (4)</span>
+            <span class="leg"><i class="sw" style="background:#22c55e"></i>RIVE / CH (3)</span>
+            <span class="leg"><i class="sw" style="background:#38bdf8"></i>INT. / LG (4)</span>
             <span class="leg"><i class="sw" style="background:#e2e8f0"></i>COTATIONS (7)</span>
           </div>
-          <div class="canvas-wrap"><svg id="svg" viewBox="0 0 820 440"></svg></div>
+          <div class="canvas-wrap"><svg id="svg" viewBox="0 0 820 520"></svg></div>
           <div class="toggles" id="toggles"></div>
-        </div>
-
-        <div class="panel">
-          <div class="sec">Code AutoLISP généré</div>
-          <textarea id="code" spellcheck="false"></textarea>
         </div>
       </section>
     </div>
@@ -179,14 +178,15 @@
   <script>
     const $ = id => document.getElementById(id);
     const state = {
-      mode: "R1",
+      mode: "FOND",
       offPot: new Set(),
       offExt: new Set(),
       offInt: new Set(),
-      showTremie: true
+      showTremie: true,
+      lispCode: ""
     };
 
-    const parseNums = s => s.split(/[,;\s]+/).map(v => parseFloat(v.replace(",", "."))).filter(n => !Number.isNaN(n) && n > 0);
+    const parseNums = s => String(s || "").split(/[,;\s]+/).map(v => parseFloat(v.replace(",", "."))).filter(n => !Number.isNaN(n) && n > 0);
     const cumSum = list => {
       const out = [0];
       let acc = 0;
@@ -194,8 +194,8 @@
       return out;
     };
     const colName = i => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? Math.floor(i / 26) : "");
-    const f2 = n => Number(n).toFixed(2);
-    const f3 = n => Number(n).toFixed(3);
+    const f2 = n => Number(n || 0).toFixed(2);
+    const f3 = n => Number(n || 0).toFixed(3);
 
     function toggleSet(set, key) {
       if (set.has(key)) set.delete(key);
@@ -203,16 +203,21 @@
       renderAll();
     }
 
-    function computeCoffrage() {
+    function computePlan() {
       const dx = parseNums($("dx").value);
       const dy = parseNums($("dy").value);
       const xCoords = cumSum(dx.length ? dx : [4]);
       const yCoords = cumSum(dy.length ? dy : [4]);
-      const xMin = xCoords[0], xMax = xCoords.at(-1);
-      const yMin = yCoords[0], yMax = yCoords.at(-1);
+      const xMin = xCoords[0], xMax = xCoords[xCoords.length - 1];
+      const yMin = yCoords[0], yMax = yCoords[yCoords.length - 1];
 
       const potW = parseFloat($("potW").value) || 0.2;
       const potH = parseFloat($("potH").value) || 0.2;
+      const semW = parseFloat($("semW").value) || 1.2;
+      const semH = parseFloat($("semH").value) || 1.2;
+      const dec = parseFloat($("dec").value) || 0;
+      const edgeEx = $("edgeEx").value === "1";
+
       const extW = parseFloat($("beamExtW").value) || 0.3;
       const extH = parseFloat($("beamExtH").value) || 0.5;
       const intW = parseFloat($("beamIntW").value) || 0.2;
@@ -223,7 +228,9 @@
 
       const nodeIds = [];
       const poteaux = [];
+      const semelles = [];
       let potCounter = 0;
+
       for (let i = 0; i < xCoords.length; i++) {
         for (let j = 0; j < yCoords.length; j++) {
           const id = `${colName(i)}${j + 1}`;
@@ -231,12 +238,12 @@
           if (state.offPot.has(id)) continue;
           potCounter += 1;
           const x = xCoords[i], y = yCoords[j];
-          // Alignement exact du nu extérieur du poteau sur le contour périphérique (xMin, xMax, yMin, yMax)
           let px = x, py = y;
           if (Math.abs(x - xMin) < 1e-6) px = xMin + potW / 2;
           else if (Math.abs(x - xMax) < 1e-6) px = xMax - potW / 2;
           if (Math.abs(y - yMin) < 1e-6) py = yMin + potH / 2;
           else if (Math.abs(y - yMax) < 1e-6) py = yMax - potH / 2;
+
           poteaux.push({
             id,
             name: `P${potCounter}`,
@@ -244,6 +251,22 @@
             x1: px - potW / 2, y1: py - potH / 2, x2: px + potW / 2, y2: py + potH / 2,
             cx: px, cy: py
           });
+
+          if (state.mode === "FOND") {
+            let sx = px, sy = py;
+            if (edgeEx) {
+              if (Math.abs(x - xMin) < 1e-6) sx = px + dec;
+              if (Math.abs(x - xMax) < 1e-6) sx = px - dec;
+              if (Math.abs(y - yMin) < 1e-6) sy = py + dec;
+              if (Math.abs(y - yMax) < 1e-6) sy = py - dec;
+            }
+            semelles.push({
+              id,
+              label: `S(${f2(semW)}*${f2(semH)})`,
+              x1: sx - semW / 2, y1: sy - semH / 2, x2: sx + semW / 2, y2: sy + semH / 2,
+              cx: sx, cy: sy
+            });
+          }
         }
       }
 
@@ -256,7 +279,6 @@
         return ps.length ? ps.reduce((a, b) => a + b.cy, 0) / ps.length : y;
       });
 
-      // Poutres de rive : nu extérieur aligné sur xMin/xMax/yMin/yMax, épaisseur vers l'intérieur (comme le chaînage)
       const extBeams = [];
       const extSides = [
         { key: "N", x1: xMin, y1: yMax - extW, x2: xMax, y2: yMax, rot: 0, len: xMax - xMin },
@@ -266,24 +288,25 @@
       ];
       for (const s of extSides) {
         if (state.offExt.has(s.key)) continue;
-        extBeams.push({ ...s, label: `PR-${s.key}${f2(extW)}x${f2(extH)} L=${f2(s.len)}` });
+        const prefix = state.mode === "FOND" ? "CH" : "PR";
+        extBeams.push({ ...s, label: `${prefix}-${s.key} ${f2(extW)}x${f2(extH)} L=${f2(s.len)}` });
       }
 
-      // Poutres intérieures strictement sur les axes intérieurs (jamais sur les rives)
       const intBeams = [];
       const intMeta = [];
+      const prefixInt = state.mode === "FOND" ? "LG" : "PI";
       for (let j = 1; j < yCoords.length - 1; j++) {
         const axisLbl = String(j + 1);
         for (let i = 0; i < xCoords.length - 1; i++) {
           const key = `BH_${axisLbl}_${colName(i)}${colName(i + 1)}`;
-          intMeta.push({ key, short: `PI${axisLbl}(${colName(i)}-${colName(i + 1)})` });
+          intMeta.push({ key, short: `${prefixInt}${axisLbl}(${colName(i)}-${colName(i + 1)})` });
           if (state.offInt.has(key)) continue;
           const y = rowCenters[j];
           const len = Math.abs(colCenters[i + 1] - colCenters[i]);
           intBeams.push({
             key, dir: "H",
             x1: colCenters[i], y1: y - intW / 2, x2: colCenters[i + 1], y2: y + intW / 2,
-            label: `PI${axisLbl}${f2(intW)}x${f2(intH)} L=${f2(len)}`
+            label: `${prefixInt}${axisLbl} ${f2(intW)}x${f2(intH)} L=${f2(len)}`
           });
         }
       }
@@ -291,14 +314,14 @@
         const axisLbl = colName(i);
         for (let j = 0; j < yCoords.length - 1; j++) {
           const key = `BV_${axisLbl}_${j + 1}${j + 2}`;
-          intMeta.push({ key, short: `PI${axisLbl}(${j + 1}-${j + 2})` });
+          intMeta.push({ key, short: `${prefixInt}${axisLbl}(${j + 1}-${j + 2})` });
           if (state.offInt.has(key)) continue;
           const x = colCenters[i];
           const len = Math.abs(rowCenters[j + 1] - rowCenters[j]);
           intBeams.push({
             key, dir: "V",
             x1: x - intW / 2, y1: rowCenters[j], x2: x + intW / 2, y2: rowCenters[j + 1],
-            label: `PI${axisLbl}${f2(intW)}x${f2(intH)} L=${f2(len)}`
+            label: `${prefixInt}${axisLbl} ${f2(intW)}x${f2(intH)} L=${f2(len)}`
           });
         }
       }
@@ -312,13 +335,13 @@
       return {
         xCoords, yCoords, xMin, xMax, yMin, yMax,
         outerX1: xMin, outerX2: xMax, outerY1: yMin, outerY2: yMax,
-        extW, colCenters, rowCenters, nodeIds, poteaux, extBeams, intBeams, intMeta, tremie
+        extW, colCenters, rowCenters, nodeIds, poteaux, semelles, extBeams, intBeams, intMeta, tremie
       };
     }
 
     function renderAll() {
-      const m = computeCoffrage();
-      const cmd = ($("cmd").value || "COFFR1").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "") || "COFFR1";
+      const m = computePlan();
+      const cmd = ($("cmd").value || "FOND8X10").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "") || "FOND8X10";
       const ltscale = parseFloat($("ltscale").value) || 0.6;
       const dimdec = parseInt($("dimdec").value, 10) || 2;
       const showAxes = $("showAxes").checked;
@@ -331,26 +354,26 @@
       const svg = $("svg");
       const w = Math.max(m.outerX2 - m.outerX1, 1);
       const h = Math.max(m.outerY2 - m.outerY1, 1);
-      const scale = Math.min(580 / w, 235 / h);
-      const ox = 125, oy = 345;
+      const scale = Math.min(580 / w, 285 / h);
+      const ox = 125, oy = 395;
       const tx = x => ox + (x - m.xMin) * scale;
       const ty = y => oy - (y - m.yMin) * scale;
 
-      let g = `<rect x="0" y="0" width="820" height="440" fill="#060a12"/>`;
+      let g = `<rect x="0" y="0" width="820" height="520" fill="#060a12"/>`;
       if (showAxes) {
         m.colCenters.forEach((x, i) => {
           const sx = tx(x), lbl = colName(i);
-          g += `<line x1="${sx}" y1="30" x2="${sx}" y2="410" stroke="#e879f9" stroke-dasharray="6,4" stroke-width="1"/>`;
-          for (const cy of [18, 422]) {
-            g += `<circle cx="${sx}" cy="${cy}" r="9" fill="none" stroke="#e879f9" stroke-width="1.3"/>`;
+          g += `<line x1="${sx}" y1="32" x2="${sx}" y2="488" stroke="#e879f9" stroke-dasharray="6,4" stroke-width="1"/>`;
+          for (const cy of [18, 502]) {
+            g += `<circle cx="${sx}" cy="${cy}" r="9.5" fill="none" stroke="#e879f9" stroke-width="1.3"/>`;
             g += `<text x="${sx}" y="${cy}" fill="#e879f9" font-size="9.5" font-weight="700" text-anchor="middle" dominant-baseline="central">${lbl}</text>`;
           }
         });
         m.rowCenters.forEach((y, j) => {
           const sy = ty(y), lbl = String(j + 1);
-          g += `<line x1="30" y1="${sy}" x2="790" y2="${sy}" stroke="#e879f9" stroke-dasharray="6,4" stroke-width="1"/>`;
+          g += `<line x1="32" y1="${sy}" x2="788" y2="${sy}" stroke="#e879f9" stroke-dasharray="6,4" stroke-width="1"/>`;
           for (const cx of [18, 802]) {
-            g += `<circle cx="${cx}" cy="${sy}" r="9" fill="none" stroke="#e879f9" stroke-width="1.3"/>`;
+            g += `<circle cx="${cx}" cy="${sy}" r="9.5" fill="none" stroke="#e879f9" stroke-width="1.3"/>`;
             g += `<text x="${cx}" y="${sy}" fill="#e879f9" font-size="9.5" font-weight="700" text-anchor="middle" dominant-baseline="central">${lbl}</text>`;
           }
         });
@@ -365,6 +388,9 @@
         g += `<rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="none" stroke="#22c55e" stroke-dasharray="4,3" stroke-width="1.1"/>`;
       }
 
+      for (const s of m.semelles) {
+        g += `<rect x="${tx(s.x1)}" y="${ty(s.y2)}" width="${(s.x2 - s.x1) * scale}" height="${(s.y2 - s.y1) * scale}" fill="none" stroke="#facc15" stroke-width="1.2"/>`;
+      }
       for (const b of m.extBeams) {
         if (b.x2 <= b.x1 || b.y2 <= b.y1) continue;
         g += `<rect data-ext="${b.key}" style="cursor:pointer" x="${tx(b.x1)}" y="${ty(b.y2)}" width="${Math.max(2, (b.x2 - b.x1) * scale)}" height="${Math.max(2, (b.y2 - b.y1) * scale)}" fill="#22c55e" fill-opacity="0.22" stroke="#22c55e" stroke-width="1.6"/>`;
@@ -372,7 +398,7 @@
       for (const b of m.intBeams) {
         g += `<rect data-int="${b.key}" style="cursor:pointer" x="${tx(b.x1)}" y="${ty(b.y2)}" width="${Math.max(1.5, (b.x2 - b.x1) * scale)}" height="${Math.max(1.5, (b.y2 - b.y1) * scale)}" fill="#38bdf8" fill-opacity="0.26" stroke="#38bdf8" stroke-width="1.2"/>`;
       }
-      if (state.showTremie) {
+      if (state.mode !== "FOND" && state.showTremie) {
         g += `<rect data-tremie="1" style="cursor:pointer" x="${tx(m.tremie.x1)}" y="${ty(m.tremie.y2)}" width="${(m.tremie.x2 - m.tremie.x1) * scale}" height="${(m.tremie.y2 - m.tremie.y1) * scale}" fill="none" stroke="#e879f9" stroke-dasharray="4,3" stroke-width="1.4"/>`;
       }
       for (const p of m.poteaux) {
@@ -385,15 +411,15 @@
         for (const b of m.extBeams) {
           if (b.x2 <= b.x1 || b.y2 <= b.y1) continue;
           const cx = tx((b.x1 + b.x2) / 2), cy = ty((b.y1 + b.y2) / 2);
-          const rot = b.rot === 90 ? ` transform="rotate(-90 ${cx}${cy})"` : "";
+          const rot = b.rot === 90 ? ` transform="rotate(-90 ${cx} ${cy})"` : "";
           g += `<text x="${cx}" y="${cy}" fill="#86efac" font-size="7.8" text-anchor="middle" dominant-baseline="central"${rot}>${b.label}</text>`;
         }
         for (const b of m.intBeams) {
           const cx = tx((b.x1 + b.x2) / 2), cy = ty((b.y1 + b.y2) / 2);
-          const rot = b.dir === "V" ? ` transform="rotate(-90 ${cx}${cy})"` : "";
+          const rot = b.dir === "V" ? ` transform="rotate(-90 ${cx} ${cy})"` : "";
           g += `<text x="${cx}" y="${cy}" fill="#7dd3fc" font-size="7" text-anchor="middle" dominant-baseline="central"${rot}>${b.label}</text>`;
         }
-        if (state.showTremie) {
+        if (state.mode !== "FOND" && state.showTremie) {
           g += `<text x="${tx((m.tremie.x1 + m.tremie.x2) / 2)}" y="${ty((m.tremie.y1 + m.tremie.y2) / 2)}" fill="#f5d0fe" font-size="8.5" text-anchor="middle" dominant-baseline="central">${m.tremie.label}</text>`;
         }
       }
@@ -432,54 +458,62 @@
 
       $("toggles").innerHTML = `
         <div class="t-row"><span class="t-lbl">Poteaux:</span>${m.nodeIds.map(id => `<button class="chip ${state.offPot.has(id) ? "off" : ""}" data-pot="${id}">${id}</button>`).join("")}</div>
-        <div class="t-row"><span class="t-lbl">Poutres rive:</span>${["N", "S", "W", "E"].map(k => `<button class="chip ${state.offExt.has(k) ? "off" : ""}" data-ext="${k}">${k}</button>`).join("")}</div>
-        <div class="t-row"><span class="t-lbl">Poutres int.:</span>${m.intMeta.map(x => `<button class="chip ${state.offInt.has(x.key) ? "off" : ""}" data-int="${x.key}">${x.short}</button>`).join("")}</div>
-        <div class="t-row"><span class="t-lbl">Divers:</span><button class="chip ${!state.showTremie ? "off" : ""}" id="chipTremie">TREMIE</button></div>
+        <div class="t-row"><span class="t-lbl">Rive / CH:</span>${["N", "S", "W", "E"].map(k => `<button class="chip ${state.offExt.has(k) ? "off" : ""}" data-ext="${k}">${k}</button>`).join("")}</div>
+        <div class="t-row"><span class="t-lbl">Int. / LG:</span>${m.intMeta.map(x => `<button class="chip ${state.offInt.has(x.key) ? "off" : ""}" data-int="${x.key}">${x.short}</button>`).join("")}</div>
+        ${state.mode !== "FOND" ? `<div class="t-row"><span class="t-lbl">Divers:</span><button class="chip ${!state.showTremie ? "off" : ""}" id="chipTremie">TREMIE</button></div>` : ""}
       `;
 
       document.querySelectorAll("[data-pot]").forEach(el => el.onclick = () => toggleSet(state.offPot, el.dataset.pot));
       document.querySelectorAll("[data-ext]").forEach(el => el.onclick = () => toggleSet(state.offExt, el.dataset.ext));
       document.querySelectorAll("[data-int]").forEach(el => el.onclick = () => toggleSet(state.offInt, el.dataset.int));
-      $("chipTremie").onclick = () => { state.showTremie = !state.showTremie; renderAll(); };
+      const chipTremie = $("chipTremie");
+      if (chipTremie) chipTremie.onclick = () => { state.showTremie = !state.showTremie; renderAll(); };
+
+      const layExt = state.mode === "FOND" ? "STRUCT" : "POUTRES_RIVE";
+      const layInt = state.mode === "FOND" ? "LONGRINES" : "POUTRES_INT";
 
       let body = "";
       if (showRiveFrame) {
-        body += `  (draw-rect "POUTRES_RIVE" ${f3(m.xMin)} ${f3(m.yMin)}${f3(m.xMax)} ${f3(m.yMax)})\n`;
-        body += `  (draw-rect "POUTRES_RIVE" ${f3(m.xMin + m.extW)} ${f3(m.yMin + m.extW)}${f3(m.xMax - m.extW)} ${f3(m.yMax - m.extW)})\n`;
+        body += `  (draw-rect "${layExt}" ${f3(m.xMin)} ${f3(m.yMin)} ${f3(m.xMax)} ${f3(m.yMax)})\n`;
+        body += `  (draw-rect "${layExt}" ${f3(m.xMin + m.extW)} ${f3(m.yMin + m.extW)} ${f3(m.xMax - m.extW)} ${f3(m.yMax - m.extW)})\n`;
+      }
+      for (const s of m.semelles) {
+        body += `  (draw-rect "SEMELLES" ${f3(s.x1)} ${f3(s.y1)} ${f3(s.x2)} ${f3(s.y2)})\n`;
+        if (showLabels) body += `  (add-txt ${f2(s.cx)} ${f2(s.y1 - 0.14)} "${s.label}" 0.10 "SEMELLES" 2 0.0)\n`;
       }
       for (const b of m.extBeams) {
         if (b.x2 <= b.x1 || b.y2 <= b.y1) continue;
-        body += `  (draw-rect "POUTRES_RIVE" ${f3(b.x1)} ${f3(b.y1)}${f3(b.x2)} ${f3(b.y2)})\n`;
-        if (showLabels) body += `  (add-txt ${f2((b.x1 + b.x2) / 2)} ${f2((b.y1 + b.y2) / 2)} "${b.label}" 0.12 "POUTRES_RIVE" 3 ${b.rot}.0)\n`;
+        body += `  (draw-rect "${layExt}" ${f3(b.x1)} ${f3(b.y1)} ${f3(b.x2)} ${f3(b.y2)})\n`;
+        if (showLabels) body += `  (add-txt ${f2((b.x1 + b.x2) / 2)} ${f2((b.y1 + b.y2) / 2)} "${b.label}" 0.12 "${layExt}" 3 ${b.rot}.0)\n`;
       }
       for (const b of m.intBeams) {
-        body += `  (draw-rect "POUTRES_INT" ${f3(b.x1)} ${f3(b.y1)}${f3(b.x2)} ${f3(b.y2)})\n`;
-        if (showLabels) body += `  (add-txt ${f2((b.x1 + b.x2) / 2)} ${f2((b.y1 + b.y2) / 2)} "${b.label}" 0.11 "POUTRES_INT" 4 ${b.dir === "V" ? "90.0" : "0.0"})\n`;
+        body += `  (draw-rect "${layInt}" ${f3(b.x1)} ${f3(b.y1)} ${f3(b.x2)} ${f3(b.y2)})\n`;
+        if (showLabels) body += `  (add-txt ${f2((b.x1 + b.x2) / 2)} ${f2((b.y1 + b.y2) / 2)} "${b.label}" 0.11 "${layInt}" 4 ${b.dir === "V" ? "90.0" : "0.0"})\n`;
       }
-      if (state.showTremie) {
-        body += `  (draw-rect "TREMIE" ${f3(m.tremie.x1)} ${f3(m.tremie.y1)}${f3(m.tremie.x2)} ${f3(m.tremie.y2)})\n`;
+      if (state.mode !== "FOND" && state.showTremie) {
+        body += `  (draw-rect "TREMIE" ${f3(m.tremie.x1)} ${f3(m.tremie.y1)} ${f3(m.tremie.x2)} ${f3(m.tremie.y2)})\n`;
         if (showLabels) body += `  (add-txt ${f2((m.tremie.x1 + m.tremie.x2) / 2)} ${f2((m.tremie.y1 + m.tremie.y2) / 2)} "${m.tremie.label}" 0.14 "TREMIE" 6 0.0)\n`;
       }
       for (const p of m.poteaux) {
-        body += `  (draw-pot ${f3(p.x1)}${f3(p.y1)} ${f3(p.x2)}${f3(p.y2)} ${solidPot ? "T" : "nil"})\n`;
+        body += `  (draw-pot ${f3(p.x1)} ${f3(p.y1)} ${f3(p.x2)} ${f3(p.y2)} ${solidPot ? "T" : "nil"})\n`;
         if (showPotNames) body += `  (add-txt ${f2(p.cx)} ${f2(p.y2 + 0.16)} "${p.dimTag}" 0.10 "POTEAUX" 1 0.0)\n`;
       }
       if (showAxes) {
         const ext = 2.2, r = 0.40;
         m.colCenters.forEach((x, i) => {
           const lbl = colName(i);
-          body += `  (add-line ${f3(x)}${f3(m.yMin - ext)} ${f3(x)}${f3(m.yMax + ext)} "AXES" 6)\n`;
-          body += `  (add-circle ${f3(x)}${f3(m.yMax + ext + r)} ${r} "AXES" 6)\n`;
+          body += `  (add-line ${f3(x)} ${f3(m.yMin - ext)} ${f3(x)} ${f3(m.yMax + ext)} "AXES" 6)\n`;
+          body += `  (add-circle ${f3(x)} ${f3(m.yMax + ext + r)} ${r} "AXES" 6)\n`;
           body += `  (add-txt ${f3(x)} ${f3(m.yMax + ext + r)} "${lbl}" 0.34 "AXES" 6 0.0)\n`;
-          body += `  (add-circle ${f3(x)}${f3(m.yMin - ext - r)} ${r} "AXES" 6)\n`;
+          body += `  (add-circle ${f3(x)} ${f3(m.yMin - ext - r)} ${r} "AXES" 6)\n`;
           body += `  (add-txt ${f3(x)} ${f3(m.yMin - ext - r)} "${lbl}" 0.34 "AXES" 6 0.0)\n`;
         });
         m.rowCenters.forEach((y, j) => {
           const lbl = String(j + 1);
-          body += `  (add-line ${f3(m.xMin - ext)}${f3(y)} ${f3(m.xMax + ext)}${f3(y)} "AXES" 6)\n`;
-          body += `  (add-circle ${f3(m.xMin - ext - r)}${f3(y)} ${r} "AXES" 6)\n`;
+          body += `  (add-line ${f3(m.xMin - ext)} ${f3(y)} ${f3(m.xMax + ext)} ${f3(y)} "AXES" 6)\n`;
+          body += `  (add-circle ${f3(m.xMin - ext - r)} ${f3(y)} ${r} "AXES" 6)\n`;
           body += `  (add-txt ${f3(m.xMin - ext - r)} ${f3(y)} "${lbl}" 0.34 "AXES" 6 0.0)\n`;
-          body += `  (add-circle ${f3(m.xMax + ext + r)}${f3(y)} ${r} "AXES" 6)\n`;
+          body += `  (add-circle ${f3(m.xMax + ext + r)} ${f3(y)} ${r} "AXES" 6)\n`;
           body += `  (add-txt ${f3(m.xMax + ext + r)} ${f3(y)} "${lbl}" 0.34 "AXES" 6 0.0)\n`;
         });
       }
@@ -488,19 +522,19 @@
         const d1 = 1.15, d2 = 1.95;
         for (let i = 0; i < m.xCoords.length - 1; i++) {
           const a = m.xCoords[i], b = m.xCoords[i + 1], mid = (a + b) / 2;
-          body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(a)}${f2(m.outerY2)} 0.0) (list ${f2(b)}${f2(m.outerY2)} 0.0) (list ${f2(mid)}${f2(m.outerY2 + d1)} 0.0))))\n`;
+          body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(a)} ${f2(m.outerY2)} 0.0) (list ${f2(b)} ${f2(m.outerY2)} 0.0) (list ${f2(mid)} ${f2(m.outerY2 + d1)} 0.0))))\n`;
         }
-        body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.xMin)}${f2(m.outerY2)} 0.0) (list ${f2(m.xMax)}${f2(m.outerY2)} 0.0) (list ${f2((m.xMin + m.xMax) / 2)}${f2(m.outerY2 + d2)} 0.0))))\n`;
-        body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.xMin)}${f2(m.outerY1)} 0.0) (list ${f2(m.xMax)}${f2(m.outerY1)} 0.0) (list ${f2((m.xMin + m.xMax) / 2)}${f2(m.outerY1 - d2)} 0.0))))\n`;
+        body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.xMin)} ${f2(m.outerY2)} 0.0) (list ${f2(m.xMax)} ${f2(m.outerY2)} 0.0) (list ${f2((m.xMin + m.xMax) / 2)} ${f2(m.outerY2 + d2)} 0.0))))\n`;
+        body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.xMin)} ${f2(m.outerY1)} 0.0) (list ${f2(m.xMax)} ${f2(m.outerY1)} 0.0) (list ${f2((m.xMin + m.xMax) / 2)} ${f2(m.outerY1 - d2)} 0.0))))\n`;
         for (let j = 0; j < m.yCoords.length - 1; j++) {
           const a = m.yCoords[j], b = m.yCoords[j + 1], mid = (a + b) / 2;
-          body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.outerX1)}${f2(a)} 0.0) (list ${f2(m.outerX1)}${f2(b)} 0.0) (list ${f2(m.outerX1 - d1)}${f2(mid)} 0.0))))\n`;
+          body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.outerX1)} ${f2(a)} 0.0) (list ${f2(m.outerX1)} ${f2(b)} 0.0) (list ${f2(m.outerX1 - d1)} ${f2(mid)} 0.0))))\n`;
         }
-        body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.outerX1)}${f2(m.yMin)} 0.0) (list ${f2(m.outerX1)}${f2(m.yMax)} 0.0) (list ${f2(m.outerX1 - d2)}${f2((m.yMin + m.yMax) / 2)} 0.0))))\n`;
-        body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.outerX2)}${f2(m.yMin)} 0.0) (list ${f2(m.outerX2)}${f2(m.yMax)} 0.0) (list ${f2(m.outerX2 + d2)}${f2((m.yMin + m.yMax) / 2)} 0.0))))\n`;
+        body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.outerX1)} ${f2(m.yMin)} 0.0) (list ${f2(m.outerX1)} ${f2(m.yMax)} 0.0) (list ${f2(m.outerX1 - d2)} ${f2((m.yMin + m.yMax) / 2)} 0.0))))\n`;
+        body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.outerX2)} ${f2(m.yMin)} 0.0) (list ${f2(m.outerX2)} ${f2(m.yMax)} 0.0) (list ${f2(m.outerX2 + d2)} ${f2((m.yMin + m.yMax) / 2)} 0.0))))\n`;
       }
 
-      $("code").value = `(defun c:${cmd} (/ ensure-layer draw-rect draw-pot add-line add-txt add-circle old-os)
+      state.lispCode = `(defun c:${cmd} (/ ensure-layer draw-rect draw-pot add-line add-txt add-circle old-os)
   (defun ensure-layer (name col / ld)
     (if (not (tblsearch "LAYER" name))
       (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord")
@@ -520,4 +554,52 @@
   (defun add-line (x1 y1 x2 y2 lay col)
     (entmake (list '(0 . "LINE") (cons 8 lay) (cons 62 col) (list 10 x1 y1 0.0) (list 11 x2 y2 0.0))))
   (defun add-txt (x y txt h lay col rot / rad)
-    (setq rad (* rot (/
+    (setq rad (* rot (/ pi 180.0)))
+    (entmake (list '(0 . "TEXT") (cons 8 lay) (cons 62 col) (list 10 x y 0.0) (cons 40 h) (cons 50 rad) '(72 . 1) '(73 . 2) (list 11 x y 0.0) (cons 1 txt))))
+  (defun add-circle (x y r lay col)
+    (entmake (list '(0 . "CIRCLE") (cons 8 lay) (cons 62 col) (list 10 x y 0.0) (cons 40 r))))
+  (setq old-os (getvar "OSMODE"))
+  (setvar "OSMODE" 0)
+  (setvar "LTSCALE" ${ltscale})
+  (setvar "CELTSCALE" 1.0)
+  (setvar "DIMDEC" ${dimdec})
+  (setvar "DIMDLI" 0.75)
+  (ensure-layer "AXES" 6)
+  (ensure-layer "SEMELLES" 2)
+  (ensure-layer "POTEAUX" 1)
+  (ensure-layer "STRUCT" 3)
+  (ensure-layer "LONGRINES" 4)
+  (ensure-layer "POUTRES_RIVE" 3)
+  (ensure-layer "POUTRES_INT" 4)
+  (ensure-layer "TREMIE" 6)
+  (ensure-layer "COTATIONS" 7)
+${body}  (setvar "OSMODE" old-os)
+  (vl-catch-all-apply '(lambda () (command "_.ZOOM" "_E")))
+  (command "_.REGEN")
+  (princ "\\n${cmd} (${state.mode}) OK.")
+  (princ))`;
+    }
+
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.mode = btn.dataset.mode;
+        $("cmd").value = state.mode === "FOND" ? "FOND8X10" : state.mode === "R1" ? "COFFR1" : "COFFR2";
+        renderAll();
+      };
+    });
+    document.querySelectorAll("input, select").forEach(el => el.addEventListener("input", renderAll));
+    $("resetBtn").onclick = () => { state.offPot.clear(); state.offExt.clear(); state.offInt.clear(); state.showTremie = true; renderAll(); };
+    $("copyBtn").onclick = () => { navigator.clipboard.writeText(state.lispCode); $("copyBtn").textContent = "Copié"; setTimeout(() => $("copyBtn").textContent = "Copier", 1200); };
+    $("dlBtn").onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([state.lispCode], { type: "text/plain;charset=utf-8" }));
+      a.download = `${($("cmd").value || "plan").toLowerCase()}.lsp`;
+      a.click();
+    };
+
+    renderAll();
+  </script>
+</body>
+</html>
