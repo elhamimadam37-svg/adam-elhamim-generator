@@ -97,7 +97,7 @@
     <div class="top">
       <div>
         <h1>Générateur AutoLISP — AutoCAD 2024</h1>
-        <div class="sub">Axes continus pointillés + bulles • Semelles S &amp; SJ unifiées • Cotations propres</div>
+        <div class="sub">Axes DASHED garantis + bulles • Semelles S &amp; SJ unifiées • Cotations complètes</div>
       </div>
       <div class="tabs">
         <button class="tab active" data-mode="FOND">Plan de Fondation</button>
@@ -719,7 +719,7 @@
   (setq ax-x ${axXList} ax-y ${axYList} ext-pad ${extPad} bub-r ${bubR})
   (setq i 0)
   (foreach xv ax-x
-    (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") (list 10 xv (- y-min ext-pad) 0.0) (list 11 xv (+ y-max ext-pad) 0.0)))
+    (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") '(62 . 6) (list 10 xv (- y-min ext-pad) 0.0) (list 11 xv (+ y-max ext-pad) 0.0)))
     (add-circle xv (+ y-max (+ ext-pad bubR)) bub-r "AXES" 6)
     (add-txt xv (+ y-max (+ ext-pad bubR)) (chr (+ 65 i)) 0.34 "AXES" 6 0.0)
     (add-circle xv (- y-min (+ ext-pad bubR)) bub-r "AXES" 6)
@@ -727,7 +727,7 @@
     (setq i (1+ i)))
   (setq j 0)
   (foreach yv ax-y
-    (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") (list 10 (- x-min ext-pad) yv 0.0) (list 11 (+ x-max ext-pad) yv 0.0)))
+    (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") '(62 . 6) (list 10 (- x-min ext-pad) yv 0.0) (list 11 (+ x-max ext-pad) yv 0.0)))
     (add-circle (- x-min (+ ext-pad bubR)) yv bub-r "AXES" 6)
     (add-txt (- x-min (+ ext-pad bubR)) yv (itoa (1+ j)) 0.34 "AXES" 6 0.0)
     (add-circle (+ x-max (+ ext-pad bubR)) yv bub-r "AXES" 6)
@@ -758,10 +758,20 @@
       const lsp = `(defun c:${cmd} (/ ensure-linetype ensure-layer draw-rect draw-poly draw-pot add-txt add-circle old-os x-list y-list ax-x ax-y ext-pad bub-r x-min x-max y-min y-max i j)
   (defun ensure-linetype (ltname)
     (if (not (tblsearch "LTYPE" ltname))
-      (vl-catch-all-apply '(lambda () (command "_.LINETYPE" "_Load" ltname "acad.lin" "")))))
-  (defun ensure-layer (name col lt)
+      (progn
+        (vl-catch-all-apply '(lambda () (command "_.LINETYPE" "_Load" ltname "acad.lin" "")))
+        (if (not (tblsearch "LTYPE" ltname))
+          (entmake (list '(0 . "LTYPE") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLinetypeTableRecord")
+            (cons 2 ltname) '(70 . 0) '(3 . "Dashed _ _ _") '(72 . 65) '(73 . 2) '(40 . 0.6) '(49 . 0.4) '(49 . -0.2)))))))
+  (defun ensure-layer (name col lt / ld)
     (if (not (tblsearch "LAYER" name))
-      (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord") (cons 2 name) '(70 . 0) (cons 62 col) (cons 6 lt)))))
+      (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord") (cons 2 name) '(70 . 0) (cons 62 col) (cons 6 lt)))
+      (progn
+        (setq ld (entget (tblobjname "LAYER" name)))
+        (setq ld (subst (cons 62 (abs col)) (assoc 62 ld) ld))
+        (setq ld (subst (cons 70 0) (assoc 70 ld) ld))
+        (if (assoc 6 ld) (setq ld (subst (cons 6 lt) (assoc 6 ld) ld)))
+        (entmod ld))))
   (defun draw-rect (lay x1 y1 x2 y2)
     (entmake (list '(0 . "LWPOLYLINE") (cons 8 lay) '(100 . "AcDbEntity") '(100 . "AcDbPolyline") '(90 . 4) '(70 . 1)
       (cons 10 (list x1 y1)) (cons 10 (list x2 y1)) (cons 10 (list x2 y2)) (cons 10 (list x1 y2)))))
@@ -780,6 +790,7 @@
     (entmake (list '(0 . "CIRCLE") (cons 8 lay) (cons 62 col) (list 10 x y 0.0) (cons 40 r))))
 ${body}
   (setvar "OSMODE" old-os)
+  (vl-catch-all-apply '(lambda () (command "_.ZOOM" "_E")))
   (command "_.REGEN")
   (princ "\\n${cmd} (${mode}) termine.")
   (princ)
