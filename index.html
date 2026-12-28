@@ -97,7 +97,7 @@
     <div class="top">
       <div>
         <h1>Générateur AutoLISP — AutoCAD 2024</h1>
-        <div class="sub">Textes alignés au trait (0°/90°) sans chevauchement • Tronçons LG (1 clic) • Semelles continues auto</div>
+        <div class="sub">Poteau + Semelle liés (1 clic) • Tronçons LG (1 clic) • Semelles continues (SJ) • Format S&lt;...&gt;</div>
       </div>
       <div class="tabs">
         <button class="tab active" data-mode="FOND">Plan de Fondation</button>
@@ -130,7 +130,7 @@
         </div>
 
         <div id="fondBox" style="display:grid; gap:10px;">
-          <div class="sec">3. Fondation (S / CH / LG)</div>
+          <div class="sec">3. Fondation (P+S / CH / LG)</div>
           <div class="row2">
             <label>Semelle largeur (m)<input id="semW" type="number" step="0.05" value="1.20" /></label>
             <label>Semelle longueur (m)<input id="semL" type="number" step="0.05" value="1.20" /></label>
@@ -155,11 +155,11 @@
               </div>
             </label>
           </div>
-          <label>Noms personnalisés (ex: S1=SJ1, SC1=SC_EXT)
-            <input id="customNames" value="" placeholder="Ex: S1=SJ1, SC1=SC_EXT" />
+          <label>Noms personnalisés (ex: SJ1=SJ_EXT)
+            <input id="customNames" value="" placeholder="Ex: SJ1=SJ_EXT" />
           </label>
           <div class="checks">
-            <label class="chk"><input id="semContinue" type="checkbox" checked /> Semelle continue auto</label>
+            <label class="chk"><input id="semContinue" type="checkbox" checked /> Semelle continue (SJ)</label>
             <label class="chk"><input id="vep" type="checkbox" checked /> Ligne VEP</label>
             <label class="chk"><input id="dims" type="checkbox" checked /> Cotations fines</label>
           </div>
@@ -197,7 +197,7 @@
           <div class="sec">Aperçu 2D (Calques &amp; couleurs dédiés)</div>
           <div class="legend">
             <span class="leg-item"><i class="dot" style="background:#e879f9"></i>AXES (6, pointillé)</span>
-            <span class="leg-item"><i class="dot" style="background:#facc15"></i>SEMELLES (2, continue si contact)</span>
+            <span class="leg-item"><i class="dot" style="background:#facc15"></i>SEMELLES (2, liées au P)</span>
             <span class="leg-item"><i class="dot" style="background:#ef4444"></i>POTEAUX (1)</span>
             <span class="leg-item"><i class="dot" style="background:#22c55e"></i>CHAINAGE (3)</span>
             <span class="leg-item"><i class="dot" style="background:#38bdf8"></i>LONGRINES (4)</span>
@@ -206,7 +206,7 @@
           <div class="preview-box">
             <svg id="svg" viewBox="0 0 800 440"></svg>
           </div>
-          <div class="sec">Éteindre / Allumer les éléments (ou un seul tronçon LG)</div>
+          <div class="sec">Éteindre / Allumer (Poteau éteint = Semelle éteinte)</div>
           <div class="toggle-panel" id="togglePanel"></div>
         </div>
         <div class="card">
@@ -220,8 +220,7 @@
   <script>
     const $ = id => document.getElementById(id);
     let mode = "FOND";
-    const disabledSem = new Set();
-    const disabledPot = new Set();
+    const disabledPot = new Set(); // Couplé : éteint P + sa semelle
     const disabledCH = new Set();
     const disabledLGSeg = new Set();
 
@@ -322,12 +321,7 @@
 
     function renderTogglePanel(nodeIds, lgSegments, chKeys) {
       const panel = $("togglePanel");
-      const semRow = mode === "FOND"
-        ? `<div class="toggle-row"><span class="toggle-title">Semelles (S) :</span>${
-            nodeIds.map(id => `<button type="button" class="chip ${disabledSem.has(id) ? "off" : ""}" data-toggle-sem="${id}">S_${id}</button>`).join("")
-          }</div>`
-        : "";
-      const potRow = `<div class="toggle-row"><span class="toggle-title">Poteaux (P) :</span>${
+      const potRow = `<div class="toggle-row"><span class="toggle-title">Poteaux (+S) :</span>${
         nodeIds.map(id => `<button type="button" class="chip ${disabledPot.has(id) ? "off" : ""}" data-toggle-pot="${id}">${id}</button>`).join("")
       }</div>`;
       const chRow = `<div class="toggle-row"><span class="toggle-title">Chaînage :</span>${
@@ -337,9 +331,8 @@
         lgSegments.map(seg => `<button type="button" class="chip ${disabledLGSeg.has(seg.key) ? "off" : ""}" data-toggle-lg="${seg.key}">${seg.labelShort}</button>`).join("")
       }</div>`;
 
-      panel.innerHTML = semRow + potRow + chRow + lgRow;
+      panel.innerHTML = potRow + chRow + lgRow;
 
-      panel.querySelectorAll("[data-toggle-sem]").forEach(b => b.addEventListener("click", () => toggleSet(disabledSem, b.dataset.toggleSem)));
       panel.querySelectorAll("[data-toggle-pot]").forEach(b => b.addEventListener("click", () => toggleSet(disabledPot, b.dataset.togglePot)));
       panel.querySelectorAll("[data-toggle-ch]").forEach(b => b.addEventListener("click", () => toggleSet(disabledCH, b.dataset.toggleCh)));
       panel.querySelectorAll("[data-toggle-lg]").forEach(b => b.addEventListener("click", () => toggleSet(disabledLGSeg, b.dataset.toggleLg)));
@@ -365,9 +358,7 @@
       const dims = mode === "FOND" ? $("dims").checked : $("dimsCommon").checked;
 
       const customMap = parseCustomNames();
-      const getPName = createNameRegistry("P", customMap);
-      const getSName = createNameRegistry("S", customMap);
-      const getSCName = createNameRegistry("SC", customMap);
+      const getSJName = createNameRegistry("SJ", customMap);
       const getCHName = createNameRegistry("CH", customMap);
       const getLGName = createNameRegistry("LG", customMap);
 
@@ -424,26 +415,24 @@
         body += `  (ensure-layer "SEMELLES" 2 "Continuous")\n`;
         if (vep) body += `  (ensure-layer "ASSAINISSEMENT" 5 "Continuous")\n`;
 
-        const chName = getCHName(`CH_${fmt2(chW)}_${fmt2(chH)}`);
-        const chLabel = `${chName}(${fmt2(chW)}*${fmt2(chH)})`;
+        const chTag = `CH<${fmt2(chW)}*${fmt2(chH)}>`;
         const midX = (xMin + xMax) / 2;
         const midY = (yMin + yMax) / 2;
 
         const chSides = [
-          { key: "N", x1: xMin, y1: yMax - chW, x2: xMax, y2: yMax, tx: midX, ty: yMax + 0.55, rot: 0, label: chLabel },
-          { key: "S", x1: xMin, y1: yMin, x2: xMax, y2: yMin + chW, tx: midX, ty: yMin - 0.55, rot: 0, label: chLabel },
-          { key: "W", x1: xMin, y1: yMin, x2: xMin + chW, y2: yMax, tx: xMin - 0.65, ty: midY, rot: 90, label: chLabel },
-          { key: "E", x1: xMax - chW, y1: yMin, x2: xMax, y2: yMax, tx: xMax + 0.65, ty: midY, rot: 90, label: chLabel },
+          { key: "N", x1: xMin, y1: yMax - chW, x2: xMax, y2: yMax, tx: midX, ty: yMax - chW / 2, rot: 0, label: chTag },
+          { key: "S", x1: xMin, y1: yMin, x2: xMax, y2: yMin + chW, tx: midX, ty: yMin + chW / 2, rot: 0, label: chTag },
+          { key: "W", x1: xMin, y1: yMin, x2: xMin + chW, y2: yMax, tx: xMin + chW / 2, ty: midY, rot: 90, label: chTag },
+          { key: "E", x1: xMax - chW, y1: yMin, x2: xMax, y2: yMax, tx: xMax - chW / 2, ty: midY, rot: 90, label: chTag },
         ];
 
         for (const s of chSides) {
           if (disabledCH.has(s.key)) continue;
           body += `  (draw-rect "CHAINAGE" ${s.x1} ${s.y1} ${s.x2} ${s.y2})\n`;
-          if (tags) emitTag(s.tx, s.ty, s.label, 0.17, "CHAINAGE", 3, s.rot, "#22c55e", 9.5);
+          if (tags) emitTag(s.tx, s.ty, s.label, 0.16, "CHAINAGE", 3, s.rot, "#22c55e", 9);
           svgItems.ch.push(s);
         }
 
-        // Tronçons LG horizontaux (0°)
         for (let j = 1; j < yCoords.length - 1; j++) {
           for (let i = 0; i < xCoords.length - 1; i++) {
             const segKey = `HX_${j}_${axisColLabel(i)}-${axisColLabel(i + 1)}`;
@@ -452,18 +441,14 @@
             if (disabledLGSeg.has(segKey)) continue;
 
             const y = yCoords[j];
-            const len = Math.abs(xCoords[i + 1] - xCoords[i]);
-            const lgName = getLGName(`LG_${fmt2(lgW)}_${fmt2(len)}`);
-            const lgLabel = `${lgName}(${fmt2(lgW)}*${fmt2(len)})`;
+            const lgTag = `LG<${fmt2(lgW)}*${fmt2(lgH)}>`;
             body += `  (draw-rect "LONGRINES" ${xCoords[i]} ${(y - lgW / 2).toFixed(3)} ${xCoords[i + 1]} ${(y + lgW / 2).toFixed(3)})\n`;
             if (tags) {
-              const mx = (xCoords[i] + xCoords[i + 1]) / 2;
-              emitTag(mx, y + lgW / 2 + 0.25, lgLabel, 0.15, "LONGRINES", 4, 0, "#38bdf8", 8);
+              emitTag((xCoords[i] + xCoords[i + 1]) / 2, y + lgW / 2 + 0.18, lgTag, 0.14, "LONGRINES", 4, 0, "#38bdf8", 8);
             }
-            svgItems.lg.push({ key: segKey, x1: xCoords[i], y1: y - lgW / 2, x2: xCoords[i + 1], y2: y + lgW / 2, label: lgLabel });
+            svgItems.lg.push({ key: segKey, x1: xCoords[i], y1: y - lgW / 2, x2: xCoords[i + 1], y2: y + lgW / 2, label: lgTag });
           }
         }
-        // Tronçons LG verticaux (90°)
         for (let i = 1; i < xCoords.length - 1; i++) {
           for (let j = 0; j < yCoords.length - 1; j++) {
             const segKey = `VY_${axisColLabel(i)}_${j + 1}-${j + 2}`;
@@ -472,15 +457,12 @@
             if (disabledLGSeg.has(segKey)) continue;
 
             const x = xCoords[i];
-            const len = Math.abs(yCoords[j + 1] - yCoords[j]);
-            const lgName = getLGName(`LG_${fmt2(lgH)}_${fmt2(len)}`);
-            const lgLabel = `${lgName}(${fmt2(lgH)}*${fmt2(len)})`;
+            const lgTag = `LG<${fmt2(lgW)}*${fmt2(lgH)}>`;
             body += `  (draw-rect "LONGRINES" ${(x - lgH / 2).toFixed(3)} ${yCoords[j]} ${(x + lgH / 2).toFixed(3)} ${yCoords[j + 1]})\n`;
             if (tags) {
-              const my = (yCoords[j] + yCoords[j + 1]) / 2;
-              emitTag(x + lgH / 2 + 0.42, my, lgLabel, 0.15, "LONGRINES", 4, 90, "#38bdf8", 8);
+              emitTag(x + lgH / 2 + 0.22, (yCoords[j] + yCoords[j + 1]) / 2, lgTag, 0.14, "LONGRINES", 4, 90, "#38bdf8", 8);
             }
-            svgItems.lg.push({ key: segKey, x1: x - lgH / 2, y1: yCoords[j], x2: x + lgH / 2, y2: yCoords[j + 1], label: lgLabel });
+            svgItems.lg.push({ key: segKey, x1: x - lgH / 2, y1: yCoords[j], x2: x + lgH / 2, y2: yCoords[j + 1], label: lgTag });
           }
         }
 
@@ -489,31 +471,27 @@
           for (let j = 0; j < yCoords.length; j++) {
             const x = xCoords[i], y = yCoords[j];
             const nodeId = `${axisColLabel(i)}${j + 1}`;
+            if (disabledPot.has(nodeId)) continue; // Poteau + Semelle liés
+
             const { px, py } = getPoteauPos(x, y, xMin, xMax, yMin, yMax, potB, potH);
             const { sx, sy } = getSemellePos(x, y, px, py, xMin, xMax, yMin, yMax, semW, semL, isEx);
 
-            const isEdge = Math.abs(x - xMin) < 1e-6 || Math.abs(x - xMax) < 1e-6 || Math.abs(y - yMin) < 1e-6 || Math.abs(y - yMax) < 1e-6;
-            const sName = getSName(`${isEx && isEdge ? "EX" : "CE"}_${fmt2(semW)}_${fmt2(semL)}`);
-            const sLabel = `${sName}(${fmt2(semW)}*${fmt2(semL)})`;
+            const sTag = `S<${fmt2(semW)}*${fmt2(semL)}>`;
+            const pTag = `P<${fmt2(potB)}*${fmt2(potH)}>`;
 
-            const pName = getPName(`P_${fmt2(potB)}_${fmt2(potH)}`);
-            const pLabel = `${pName}(${fmt2(potB)}*${fmt2(potH)})`;
+            activeSemRects.push({
+              nodeId,
+              x1: sx - semW / 2, y1: sy - semL / 2, x2: sx + semW / 2, y2: sy + semL / 2,
+              sx, sy, label: sTag,
+              isTop: Math.abs(y - yMax) < 1e-6, isBottom: Math.abs(y - yMin) < 1e-6,
+              isLeft: Math.abs(x - xMin) < 1e-6, isRight: Math.abs(x - xMax) < 1e-6
+            });
 
-            if (!disabledSem.has(nodeId)) {
-              activeSemRects.push({
-                nodeId,
-                x1: sx - semW / 2, y1: sy - semL / 2, x2: sx + semW / 2, y2: sy + semL / 2,
-                sx, sy, label: sLabel
-              });
+            body += `  (draw-pot ${(px - potB / 2).toFixed(3)} ${(py - potH / 2).toFixed(3)} ${(px + potB / 2).toFixed(3)} ${(py + potH / 2).toFixed(3)} ${solid ? "T" : "nil"})\n`;
+            if (tags) {
+              emitTag(px, py - potH / 2 - 0.14, pTag, 0.12, "POTEAUX", 1, 0, "#fca5a5", 7);
             }
-
-            if (!disabledPot.has(nodeId)) {
-              body += `  (draw-pot ${(px - potB / 2).toFixed(3)} ${(py - potH / 2).toFixed(3)} ${(px + potB / 2).toFixed(3)} ${(py + potH / 2).toFixed(3)} ${solid ? "T" : "nil"})\n`;
-              if (tags) {
-                emitTag(px, py + potH / 2 + 0.22, pLabel, 0.13, "POTEAUX", 1, 0, "#fca5a5", 7.5);
-              }
-              svgItems.poteaux.push({ nodeId, x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pLabel });
-            }
+            svgItems.poteaux.push({ nodeId, x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pTag });
           }
         }
 
@@ -523,7 +501,12 @@
             if (g.members.length === 1) {
               const m = g.members[0];
               body += `  (draw-rect "SEMELLES" ${m.x1.toFixed(3)} ${m.y1.toFixed(3)} ${m.x2.toFixed(3)} ${m.y2.toFixed(3)})\n`;
-              if (tags) emitTag(m.sx, m.y1 - 0.24, m.label, 0.14, "SEMELLES", 2, 0, "#facc15", 8);
+              if (tags) {
+                if (m.isRight) emitTag(m.x2 + 0.25, (m.y1 + m.y2) / 2, m.label, 0.14, "SEMELLES", 2, 90, "#facc15", 8);
+                else if (m.isLeft) emitTag(m.x1 - 0.25, (m.y1 + m.y2) / 2, m.label, 0.14, "SEMELLES", 2, 90, "#facc15", 8);
+                else if (m.isBottom) emitTag(m.sx, m.y1 - 0.24, m.label, 0.14, "SEMELLES", 2, 0, "#facc15", 8);
+                else emitTag(m.sx, m.y2 + 0.24, m.label, 0.14, "SEMELLES", 2, 0, "#facc15", 8);
+              }
               svgItems.semelles.push(m);
             } else {
               for (const m of g.members) {
@@ -531,17 +514,20 @@
               }
               const lenW = g.x2 - g.x1;
               const lenL = g.y2 - g.y1;
-              const scName = getSCName(`SC_${fmt2(lenW)}_${fmt2(lenL)}`);
-              const scLabel = `${scName}(${fmt2(lenW)}*${fmt2(lenL)})`;
+              const sjName = getSJName(`SJ_${fmt2(lenW)}_${fmt2(lenL)}`);
+              const sjTag = `${sjName}<${fmt2(lenW)}*${fmt2(lenL)}>`;
               const cx = (g.x1 + g.x2) / 2;
               const cy = (g.y1 + g.y2) / 2;
               const rot = lenL > lenW * 1.15 ? 90 : 0;
               body += `  (merge-semelles-region "SEMELLES" ${g.x1.toFixed(3)} ${g.y1.toFixed(3)} ${g.x2.toFixed(3)} ${g.y2.toFixed(3)})\n`;
-              if (tags) emitTag(cx, cy, scLabel, 0.16, "SEMELLES", 2, rot, "#fde047", 9.5);
+              if (tags) {
+                const ty = g.members.some(m => m.isBottom) ? g.y1 - 0.26 : (g.members.some(m => m.isTop) ? g.y2 + 0.26 : cy);
+                emitTag(cx, ty, sjTag, 0.15, "SEMELLES", 2, rot, "#fde047", 8.5);
+              }
               svgItems.semellesMerged.push({
                 nodeIds: g.members.map(m => m.nodeId),
                 x1: g.x1, y1: g.y1, x2: g.x2, y2: g.y2,
-                label: scLabel
+                label: sjTag
               });
             }
           }
@@ -563,14 +549,14 @@
         const tw = trem[0] || 1.2, tl = trem[1] || 2.4;
 
         const chName = getCHName(`CH_${fmt2(pExt)}`);
-        const chLabel = `${chName}(${fmt2(pExt)})`;
+        const chTag = `${chName}<${fmt2(pExt)}>`;
 
         body += `  ;; Coffrage ${mode} (sans semelles)\n`;
         if (!disabledCH.has("EXT")) {
           body += `  (draw-rect "CHAINAGE" x-min y-min x-max y-max)\n`;
           body += `  (draw-rect "CHAINAGE" (+ x-min ${pExt}) (+ y-min ${pExt}) (- x-max ${pExt}) (- y-max ${pExt}))\n`;
-          if (tags) emitTag((xMin + xMax) / 2, yMax + 0.55, chLabel, 0.17, "CHAINAGE", 3, 0, "#22c55e", 9.5);
-          svgItems.ch.push({ key: "EXT", x1: xMin, y1: yMin, x2: xMax, y2: yMax, label: chLabel });
+          if (tags) emitTag((xMin + xMax) / 2, yMax - pExt / 2, chTag, 0.16, "CHAINAGE", 3, 0, "#22c55e", 9);
+          svgItems.ch.push({ key: "EXT", x1: xMin, y1: yMin, x2: xMax, y2: yMax, label: chTag });
         }
 
         for (let j = 1; j < yCoords.length - 1; j++) {
@@ -583,12 +569,12 @@
             const y = yCoords[j];
             const len = Math.abs(xCoords[i + 1] - xCoords[i]);
             const lgName = getLGName(`LG_${fmt2(pInt)}_${fmt2(len)}`);
-            const lgLabel = `${lgName}(${fmt2(pInt)}*${fmt2(len)})`;
+            const lgTag = `${lgName}<${fmt2(pInt)}*${fmt2(len)}>`;
             body += `  (draw-rect "LONGRINES" ${xCoords[i]} ${(y - pInt / 2).toFixed(3)} ${xCoords[i + 1]} ${(y + pInt / 2).toFixed(3)})\n`;
             if (tags) {
-              emitTag((xCoords[i] + xCoords[i + 1]) / 2, y + pInt / 2 + 0.22, lgLabel, 0.14, "LONGRINES", 4, 0, "#38bdf8", 8);
+              emitTag((xCoords[i] + xCoords[i + 1]) / 2, y + pInt / 2 + 0.18, lgTag, 0.14, "LONGRINES", 4, 0, "#38bdf8", 8);
             }
-            svgItems.lg.push({ key: segKey, x1: xCoords[i], y1: y - pInt / 2, x2: xCoords[i + 1], y2: y + pInt / 2, label: lgLabel });
+            svgItems.lg.push({ key: segKey, x1: xCoords[i], y1: y - pInt / 2, x2: xCoords[i + 1], y2: y + pInt / 2, label: lgTag });
           }
         }
         for (let i = 0; i < xCoords.length; i++) {
@@ -597,13 +583,12 @@
             const nodeId = `${axisColLabel(i)}${j + 1}`;
             if (disabledPot.has(nodeId)) continue;
             const { px, py } = getPoteauPos(x, y, xMin, xMax, yMin, yMax, potB, potH);
-            const pName = getPName(`P_${fmt2(potB)}_${fmt2(potH)}`);
-            const pLabel = `${pName}(${fmt2(potB)}*${fmt2(potH)})`;
+            const pTag = `P<${fmt2(potB)}*${fmt2(potH)}>`;
             body += `  (draw-pot ${(px - potB / 2).toFixed(3)} ${(py - potH / 2).toFixed(3)} ${(px + potB / 2).toFixed(3)} ${(py + potH / 2).toFixed(3)} ${solid ? "T" : "nil"})\n`;
             if (tags) {
-              emitTag(px, py + potH / 2 + 0.22, pLabel, 0.13, "POTEAUX", 1, 0, "#fca5a5", 7.5);
+              emitTag(px, py - potH / 2 - 0.14, pTag, 0.12, "POTEAUX", 1, 0, "#fca5a5", 7);
             }
-            svgItems.poteaux.push({ nodeId, x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pLabel });
+            svgItems.poteaux.push({ nodeId, x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pTag });
           }
         }
         const tx1 = xMax - tw - 0.2, ty1 = yMax - tl - 0.2;
@@ -698,7 +683,7 @@ ${body}
       }
 
       for (const r of items.semelles) {
-        g += `<rect class="hit" data-sem="${r.nodeId}" x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="none" stroke="#facc15" stroke-width="1.2"/>`;
+        g += `<rect class="hit" data-pot="${r.nodeId}" x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="none" stroke="#facc15" stroke-width="1.2"/>`;
       }
 
       for (const r of items.semellesMerged) {
@@ -742,7 +727,6 @@ ${body}
       }
 
       svg.innerHTML = g;
-      svg.querySelectorAll("[data-sem]").forEach(el => el.addEventListener("click", () => toggleSet(disabledSem, el.dataset.sem)));
       svg.querySelectorAll("[data-pot]").forEach(el => el.addEventListener("click", () => toggleSet(disabledPot, el.dataset.pot)));
       svg.querySelectorAll("[data-lg]").forEach(el => el.addEventListener("click", () => toggleSet(disabledLGSeg, el.dataset.lg)));
       svg.querySelectorAll("[data-ch]").forEach(el => el.addEventListener("click", () => toggleSet(disabledCH, el.dataset.ch)));
@@ -763,7 +747,6 @@ ${body}
     $("semMode").addEventListener("change", buildLisp);
 
     $("btnResetSkip").addEventListener("click", () => {
-      disabledSem.clear();
       disabledPot.clear();
       disabledCH.clear();
       disabledLGSeg.clear();
