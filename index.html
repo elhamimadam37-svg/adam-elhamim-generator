@@ -97,7 +97,7 @@
     <div class="top">
       <div>
         <h1>Générateur AutoLISP — AutoCAD 2024</h1>
-        <div class="sub">Axes DASHED garantis + bulles • Semelles S &amp; SJ unifiées • Cotations complètes</div>
+        <div class="sub">Axes DASHED garantis + bulles • Semelles S &amp; SJ (2, 3, 4+) unifiées • Cotations complètes</div>
       </div>
       <div class="tabs">
         <button class="tab active" data-mode="FOND">Plan de Fondation</button>
@@ -319,75 +319,79 @@
       return groups;
     }
 
-    function unionRectsToPolygons(rects, eps = 1e-3) {
+    // اتحاد شبكي مضمون لـ 2، 3، 4 أو أكثر من المستطيلات المتلاصقة (بلا أي خط داخلي ولا فقدان حلقات)
+    function buildGridUnionPolygons(rects, eps = 1e-3) {
+      if (!rects.length) return [];
       const snap = v => Math.round(v / eps) * eps;
-      const edges = [];
-      for (const r of rects) {
-        const x1 = snap(r.x1), y1 = snap(r.y1), x2 = snap(r.x2), y2 = snap(r.y2);
-        edges.push({ x1, y1, x2, y2: y1, dir: "H" });
-        edges.push({ x1: x2, y1, x2, y2, dir: "V" });
-        edges.push({ x1: x2, y1: y2, x2: x1, y2, dir: "H" });
-        edges.push({ x1, y1: y2, x2: x1, y2: y1, dir: "V" });
-      }
+      const xs = Array.from(new Set(rects.flatMap(r => [snap(r.x1), snap(r.x2)]))).sort((a, b) => a - b);
+      const ys = Array.from(new Set(rects.flatMap(r => [snap(r.y1), snap(r.y2)]))).sort((a, b) => a - b);
 
-      const xs = Array.from(new Set(edges.flatMap(e => [e.x1, e.x2]))).sort((a, b) => a - b);
-      const ys = Array.from(new Set(edges.flatMap(e => [e.y1, e.y2]))).sort((a, b) => a - b);
+      const nx = xs.length - 1;
+      const ny = ys.length - 1;
+      if (nx <= 0 || ny <= 0) return [];
 
-      const segMap = new Map();
-      const addSeg = (ax, ay, bx, by) => {
-        if (Math.abs(ax - bx) < eps && Math.abs(ay - by) < eps) return;
-        const key = `${ax.toFixed(3)},${ay.toFixed(3)}->${bx.toFixed(3)},${by.toFixed(3)}`;
-        const rev = `${bx.toFixed(3)},${by.toFixed(3)}->${ax.toFixed(3)},${ay.toFixed(3)}`;
-        if (segMap.has(rev)) segMap.delete(rev);
-        else segMap.set(key, { x1: ax, y1: ay, x2: bx, y2: by });
-      };
-
-      for (const e of edges) {
-        if (e.dir === "H") {
-          const minX = Math.min(e.x1, e.x2), maxX = Math.max(e.x1, e.x2);
-          const pts = xs.filter(x => x >= minX - eps && x <= maxX + eps);
-          for (let k = 0; k < pts.length - 1; k++) {
-            if (e.x1 < e.x2) addSeg(pts[k], e.y1, pts[k + 1], e.y1);
-            else addSeg(pts[pts.length - 1 - k], e.y1, pts[pts.length - 2 - k], e.y1);
-          }
-        } else {
-          const minY = Math.min(e.y1, e.y2), maxY = Math.max(e.y1, e.y2);
-          const pts = ys.filter(y => y >= minY - eps && y <= maxY + eps);
-          for (let k = 0; k < pts.length - 1; k++) {
-            if (e.y1 < e.y2) addSeg(e.x1, pts[k], e.x1, pts[k + 1]);
-            else addSeg(e.x1, pts[pts.length - 1 - k], e.x1, pts[pts.length - 2 - k]);
-          }
+      const occ = Array.from({ length: nx }, () => new Array(ny).fill(false));
+      for (let ix = 0; ix < nx; ix++) {
+        for (let iy = 0; iy < ny; iy++) {
+          const cx = (xs[ix] + xs[ix + 1]) / 2;
+          const cy = (ys[iy] + ys[iy + 1]) / 2;
+          occ[ix][iy] = rects.some(r =>
+            cx >= snap(r.x1) - eps && cx <= snap(r.x2) + eps &&
+            cy >= snap(r.y1) - eps && cy <= snap(r.y2) + eps
+          );
         }
       }
 
-      const remaining = Array.from(segMap.values());
-      const used = new Array(remaining.length).fill(false);
-      const loops = [];
+      const segs = [];
+      for (let ix = 0; ix < nx; ix++) {
+        for (let iy = 0; iy < ny; iy++) {
+          if (!occ[ix][iy]) continue;
+          const x1 = xs[ix], x2 = xs[ix + 1], y1 = ys[iy], y2 = ys[iy + 1];
+          // أسفل
+          if (iy === 0 || !occ[ix][iy - 1]) segs.push({ x1, y1, x2, y2: y1 });
+          // أعلى
+          if (iy === ny - 1 || !occ[ix][iy + 1]) segs.push({ x1: x2, y1: y2, x2: x1, y2 });
+          // يمين
+          if (ix === nx - 1 || !occ[ix + 1][iy]) segs.push({ x1: x2, y1, x2, y2 });
+          // يسار
+          if (ix === 0 || !occ[ix - 1][iy]) segs.push({ x1, y1: y2, x2: x1, y2: y1 });
+        }
+      }
 
-      for (let i = 0; i < remaining.length; i++) {
+      const used = new Array(segs.length).fill(false);
+      const loops = [];
+      for (let i = 0; i < segs.length; i++) {
         if (used[i]) continue;
         used[i] = true;
-        const poly = [{ x: remaining[i].x1, y: remaining[i].y1 }];
-        let curX = remaining[i].x2, curY = remaining[i].y2;
-        const startX = remaining[i].x1, startY = remaining[i].y1;
-
+        const poly = [{ x: segs[i].x1, y: segs[i].y1 }];
+        let curX = segs[i].x2, curY = segs[i].y2;
+        const sx = segs[i].x1, sy = segs[i].y1;
         let guard = 0;
-        while ((Math.abs(curX - startX) > eps || Math.abs(curY - startY) > eps) && guard++ < 500) {
+        while ((Math.abs(curX - sx) > eps || Math.abs(curY - sy) > eps) && guard++ < 1000) {
           poly.push({ x: curX, y: curY });
-          let nextIdx = -1;
-          for (let k = 0; k < remaining.length; k++) {
+          let next = -1;
+          for (let k = 0; k < segs.length; k++) {
             if (used[k]) continue;
-            if (Math.abs(remaining[k].x1 - curX) < eps && Math.abs(remaining[k].y1 - curY) < eps) {
-              nextIdx = k;
+            if (Math.abs(segs[k].x1 - curX) < eps && Math.abs(segs[k].y1 - curY) < eps) {
+              next = k;
               break;
             }
           }
-          if (nextIdx === -1) break;
-          used[nextIdx] = true;
-          curX = remaining[nextIdx].x2;
-          curY = remaining[nextIdx].y2;
+          if (next === -1) break;
+          used[next] = true;
+          curX = segs[next].x2;
+          curY = segs[next].y2;
         }
         if (poly.length >= 4) loops.push(poly);
+      }
+
+      // احتياط: إذا بقا شي جزء غير مغلق، نرجع الإطار الخارجي الكامل للمجموعة
+      if (!loops.length) {
+        const minX = Math.min(...rects.map(r => r.x1));
+        const minY = Math.min(...rects.map(r => r.y1));
+        const maxX = Math.max(...rects.map(r => r.x2));
+        const maxY = Math.max(...rects.map(r => r.y2));
+        loops.push([{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }]);
       }
       return loops;
     }
@@ -614,7 +618,7 @@
               }
               svgItems.semelles.push(m);
             } else {
-              const polys = unionRectsToPolygons(g.members);
+              const polys = buildGridUnionPolygons(g.members);
               const lenW = g.x2 - g.x1;
               const lenL = g.y2 - g.y1;
               const sjName = getSJName(`SJ_${fmt2(lenW)}_${fmt2(lenL)}`);
@@ -623,19 +627,10 @@
               const cy = (g.y1 + g.y2) / 2;
               const rot = lenL > lenW * 1.15 ? 90 : 0;
 
-              if (polys.length > 0) {
-                for (const poly of polys) {
-                  const ptsLisp = poly.map(p => `'(${p.x.toFixed(3)} ${p.y.toFixed(3)})`).join(" ");
-                  body += `  (draw-poly "SEMELLES" (list ${ptsLisp}))\n`;
-                  svgItems.semellesPolys.push({ poly, nodeIds: g.members.map(m => m.nodeId), label: sjTag });
-                }
-              } else {
-                body += `  (draw-rect "SEMELLES" ${g.x1.toFixed(3)} ${g.y1.toFixed(3)} ${g.x2.toFixed(3)} ${g.y2.toFixed(3)})\n`;
-                svgItems.semellesPolys.push({
-                  poly: [{ x: g.x1, y: g.y1 }, { x: g.x2, y: g.y1 }, { x: g.x2, y: g.y2 }, { x: g.x1, y: g.y2 }],
-                  nodeIds: g.members.map(m => m.nodeId),
-                  label: sjTag
-                });
+              for (const poly of polys) {
+                const ptsLisp = poly.map(p => `'(${p.x.toFixed(3)} ${p.y.toFixed(3)})`).join(" ");
+                body += `  (draw-poly "SEMELLES" (list ${ptsLisp}))\n`;
+                svgItems.semellesPolys.push({ poly, nodeIds: g.members.map(m => m.nodeId), label: sjTag });
               }
 
               if (tags) {
