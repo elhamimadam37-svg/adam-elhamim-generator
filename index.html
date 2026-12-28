@@ -13,7 +13,7 @@
       --muted: #93a6cb;
       --accent: #38bdf8;
       --ok: #22c55e;
-      --warn: #facc15;
+      --sem: #fb923c;
       --err: #ef4444;
       --line: #27385f;
     }
@@ -93,7 +93,7 @@
     <header class="header">
       <div>
         <h1 class="title">AutoLISP Studio — Générateur propre AutoCAD 2024</h1>
-        <div class="subtitle">Modèle unique partagé entre aperçu SVG et LISP • Axes DASHED auto-définis • Union SJ sans ligne interne</div>
+        <div class="subtitle">Axes visibles AutoCAD (calque 6) • Semelles Orange (30) • Union SJ sans ligne interne</div>
       </div>
       <div class="modes">
         <button class="mode-btn active" data-mode="FOND">Fondation</button>
@@ -176,7 +176,7 @@
           <div class="sec">Aperçu 2D (Source unique)</div>
           <div class="legend">
             <span class="leg"><i class="sw" style="background:#e879f9"></i>AXES (6)</span>
-            <span class="leg"><i class="sw" style="background:#facc15"></i>SEMELLES (2)</span>
+            <span class="leg"><i class="sw" style="background:#fb923c"></i>SEMELLES (30 - Orange)</span>
             <span class="leg"><i class="sw" style="background:#ef4444"></i>POTEAUX (1)</span>
             <span class="leg"><i class="sw" style="background:#22c55e"></i>CHAINAGE (3)</span>
             <span class="leg"><i class="sw" style="background:#38bdf8"></i>LONGRINES (4)</span>
@@ -484,7 +484,7 @@
 
       for (const sp of m.semPolys) {
         const pts = sp.pts.map(p => `${tx(p.x)},${ty(p.y)}`).join(" ");
-        g += `<polygon points="${pts}" fill="#facc15" fill-opacity="${sp.kind === "SJ" ? "0.18" : "0.06"}" stroke="#facc15" stroke-width="${sp.kind === "SJ" ? "2" : "1.3"}"/>`;
+        g += `<polygon points="${pts}" fill="#fb923c" fill-opacity="${sp.kind === "SJ" ? "0.20" : "0.08"}" stroke="#fb923c" stroke-width="${sp.kind === "SJ" ? "2.1" : "1.4"}"/>`;
       }
       for (const c of m.chList) {
         g += `<rect data-ch="${c.key}" style="cursor:pointer" x="${tx(c.x1)}" y="${ty(c.y2)}" width="${(c.x2 - c.x1) * scale}" height="${(c.y2 - c.y1) * scale}" fill="#22c55e" fill-opacity="0.10" stroke="#22c55e" stroke-width="1.8"/>`;
@@ -497,7 +497,7 @@
       }
       if (showLabels) {
         for (const sp of m.semPolys) {
-          g += `<text x="${tx(sp.cx)}" y="${ty(sp.cy)}" fill="#fde047" font-size="8.5" text-anchor="middle" dominant-baseline="central">${sp.label}</text>`;
+          g += `<text x="${tx(sp.cx)}" y="${ty(sp.cy)}" fill="#fed7aa" font-size="8.5" text-anchor="middle" dominant-baseline="central">${sp.label}</text>`;
         }
       }
       svg.innerHTML = g;
@@ -519,7 +519,7 @@
       for (const sp of m.semPolys) {
         const ptsLisp = sp.pts.map(p => `'(${f3(p.x)} ${f3(p.y)})`).join(" ");
         body += `  (draw-poly "SEMELLES" (list ${ptsLisp}))\n`;
-        if (showLabels) body += `  (add-txt ${f2(sp.cx)} ${f2(sp.cy)} "${sp.label}" 0.12 "SEMELLES" 2 0.0)\n`;
+        if (showLabels) body += `  (add-txt ${f2(sp.cx)} ${f2(sp.cy)} "${sp.label}" 0.12 "SEMELLES" 30 0.0)\n`;
       }
       for (const c of m.chList) {
         body += `  (draw-rect "CHAINAGE" ${f3(c.x1)} ${f3(c.y1)} ${f3(c.x2)} ${f3(c.y2)})\n`;
@@ -542,13 +542,13 @@
         body += `  (draw-pot ${f3(p.x1)} ${f3(p.y1)} ${f3(p.x2)} ${f3(p.y2)} ${solidPot ? "T" : "nil"})\n`;
       }
       if (vep) {
-        body += `  (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") '(62 . 6) (list 10 ${f2(m.xMax - 0.8)} ${f2(m.yMax - 0.8)} 0.0) (list 11 ${f2(m.xMax - 0.8)} ${f2(m.yMin - 0.8)} 0.0)))\n`;
+        body += `  (add-line ${f2(m.xMax - 0.8)} ${f2(m.yMax - 0.8)} ${f2(m.xMax - 0.8)} ${f2(m.yMin - 0.8)} "AXES" 6)\n`;
       }
       if (showAxes) {
         const ext = 2.2, r = 0.40;
         m.colCenters.forEach((x, i) => {
           const lbl = colName(i);
-          body += `  (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") '(62 . 6) (list 10 ${f3(x)} ${f3(m.yMin - ext)} 0.0) (list 11 ${f3(x)} ${f3(m.yMax + ext)} 0.0)))\n`;
+          body += `  (add-line ${f3(x)} ${f3(m.yMin - ext)} ${f3(x)} ${f3(m.yMax + ext)} "AXES" 6)\n`;
           body += `  (add-circle ${f3(x)} ${f3(m.yMax + ext + r)} ${r} "AXES" 6)\n`;
           body += `  (add-txt ${f3(x)} ${f3(m.yMax + ext + r)} "${lbl}" 0.34 "AXES" 6 0.0)\n`;
           body += `  (add-circle ${f3(x)} ${f3(m.yMin - ext - r)} ${r} "AXES" 6)\n`;
@@ -556,7 +556,7 @@
         });
         m.rowCenters.forEach((y, j) => {
           const lbl = String(j + 1);
-          body += `  (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") '(62 . 6) (list 10 ${f3(m.xMin - ext)} ${f3(y)} 0.0) (list 11 ${f3(m.xMax + ext)} ${f3(y)} 0.0)))\n`;
+          body += `  (add-line ${f3(m.xMin - ext)} ${f3(y)} ${f3(m.xMax + ext)} ${f3(y)} "AXES" 6)\n`;
           body += `  (add-circle ${f3(m.xMin - ext - r)} ${f3(y)} ${r} "AXES" 6)\n`;
           body += `  (add-txt ${f3(m.xMin - ext - r)} ${f3(y)} "${lbl}" 0.34 "AXES" 6 0.0)\n`;
           body += `  (add-circle ${f3(m.xMax + ext + r)} ${f3(y)} ${r} "AXES" 6)\n`;
@@ -576,20 +576,15 @@
         }
       }
 
-      $("code").value = `(defun c:${cmd} (/ ensure-dashed ensure-layer draw-rect draw-poly draw-pot add-txt add-circle old-os)
-  (defun ensure-dashed ()
-    (if (not (tblsearch "LTYPE" "DASHED"))
-      (entmake (list '(0 . "LTYPE") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLinetypeTableRecord")
-        '(2 . "DASHED") '(70 . 0) '(3 . "Dashed _ _ _") '(72 . 65) '(73 . 2) '(40 . 0.6) '(49 . 0.4) '(49 . -0.2)))))
-  (defun ensure-layer (name col lt / ld)
+      $("code").value = `(defun c:${cmd} (/ ensure-layer draw-rect draw-poly draw-pot add-line add-txt add-circle old-os)
+  (defun ensure-layer (name col / ld)
     (if (not (tblsearch "LAYER" name))
       (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord")
-        (cons 2 name) '(70 . 0) (cons 62 col) (cons 6 lt)))
+        (cons 2 name) '(70 . 0) (cons 62 col) '(6 . "Continuous")))
       (progn
         (setq ld (entget (tblobjname "LAYER" name)))
         (setq ld (subst (cons 62 (abs col)) (assoc 62 ld) ld))
         (setq ld (subst (cons 70 0) (assoc 70 ld) ld))
-        (if (assoc 6 ld) (setq ld (subst (cons 6 lt) (assoc 6 ld) ld)))
         (entmod ld))))
   (defun draw-rect (lay x1 y1 x2 y2)
     (entmake (list '(0 . "LWPOLYLINE") (cons 8 lay) '(100 . "AcDbEntity") '(100 . "AcDbPolyline") '(90 . 4) '(70 . 1)
@@ -602,6 +597,8 @@
     (if is-solid
       (entmake (list '(0 . "SOLID") '(8 . "POTEAUX") (list 10 x1 y1 0.0) (list 11 x2 y1 0.0) (list 12 x1 y2 0.0) (list 13 x2 y2 0.0)))
       (draw-rect "POTEAUX" x1 y1 x2 y2)))
+  (defun add-line (x1 y1 x2 y2 lay col)
+    (entmake (list '(0 . "LINE") (cons 8 lay) (cons 62 col) (list 10 x1 y1 0.0) (list 11 x2 y2 0.0))))
   (defun add-txt (x y txt h lay col rot / rad)
     (setq rad (* rot (/ pi 180.0)))
     (entmake (list '(0 . "TEXT") (cons 8 lay) (cons 62 col) (list 10 x y 0.0) (cons 40 h) (cons 50 rad) '(72 . 1) '(73 . 2) (list 11 x y 0.0) (cons 1 txt))))
@@ -610,15 +607,16 @@
   (setq old-os (getvar "OSMODE"))
   (setvar "OSMODE" 0)
   (setvar "LTSCALE" ${ltscale})
+  (setvar "CELTSCALE" 1.0)
   (setvar "DIMDEC" ${dimdec})
-  (ensure-dashed)
-  (ensure-layer "AXES" 6 "DASHED")
-  (ensure-layer "SEMELLES" 2 "Continuous")
-  (ensure-layer "POTEAUX" 1 "Continuous")
-  (ensure-layer "CHAINAGE" 3 "Continuous")
-  (ensure-layer "LONGRINES" 4 "Continuous")
-  (ensure-layer "COTATIONS" 7 "Continuous")
+  (ensure-layer "AXES" 6)
+  (ensure-layer "SEMELLES" 30)
+  (ensure-layer "POTEAUX" 1)
+  (ensure-layer "CHAINAGE" 3)
+  (ensure-layer "LONGRINES" 4)
+  (ensure-layer "COTATIONS" 7)
 ${body}  (setvar "OSMODE" old-os)
+  (vl-catch-all-apply '(lambda () (command "_.ZOOM" "_E")))
   (command "_.REGEN")
   (princ "\\n${cmd} OK.")
   (princ))`;
