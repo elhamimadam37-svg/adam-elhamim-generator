@@ -91,7 +91,7 @@
     <header class="header">
       <div>
         <h1 class="title">AutoLISP Studio — Coffrage R+1 &amp; R+2</h1>
-        <div class="subtitle">Cotations étagées sans chevauchement • Noms poteaux • Poutres rive &amp; int.</div>
+        <div class="subtitle">Poutres de rive alignées au nu extérieur des poteaux • Poutres int. uniquement sur axes intérieurs</div>
       </div>
       <div class="modes">
         <button class="mode-btn active" data-mode="R1">Coffrage R+1</button>
@@ -253,21 +253,23 @@
         return ps.length ? ps.reduce((a, b) => a + b.cy, 0) / ps.length : y;
       });
 
+      // Poutres de rive alignées au nu extérieur des poteaux (xMin, xMax, yMin, yMax)
       const extBeams = [];
       const extSides = [
-        { key: "N", x1: xMin - extW, y1: yMax, x2: xMax + extW, y2: yMax + extW, rot: 0, len: xMax - xMin },
-        { key: "S", x1: xMin - extW, y1: yMin - extW, x2: xMax + extW, y2: yMin, rot: 0, len: xMax - xMin },
-        { key: "W", x1: xMin - extW, y1: yMin, x2: xMin, y2: yMax, rot: 90, len: yMax - yMin },
-        { key: "E", x1: xMax, y1: yMin, x2: xMax + extW, y2: yMax, rot: 90, len: yMax - yMin }
+        { key: "N", x1: xMin, y1: yMax - extW, x2: xMax, y2: yMax, rot: 0, len: xMax - xMin },
+        { key: "S", x1: xMin, y1: yMin, x2: xMax, y2: yMin + extW, rot: 0, len: xMax - xMin },
+        { key: "W", x1: xMin, y1: yMin, x2: xMin + extW, y2: yMax, rot: 90, len: yMax - yMin },
+        { key: "E", x1: xMax - extW, y1: yMin, x2: xMax, y2: yMax, rot: 90, len: yMax - yMin }
       ];
       for (const s of extSides) {
         if (state.offExt.has(s.key)) continue;
         extBeams.push({ ...s, label: `PR-${s.key} ${f2(extW)}x${f2(extH)} L=${f2(s.len)}` });
       }
 
+      // Poutres intérieures uniquement sur les axes intérieurs (jamais sur les rives)
       const intBeams = [];
       const intMeta = [];
-      for (let j = 0; j < yCoords.length; j++) {
+      for (let j = 1; j < yCoords.length - 1; j++) {
         const axisLbl = String(j + 1);
         for (let i = 0; i < xCoords.length - 1; i++) {
           const key = `BH_${axisLbl}_${colName(i)}${colName(i + 1)}`;
@@ -282,7 +284,7 @@
           });
         }
       }
-      for (let i = 0; i < xCoords.length; i++) {
+      for (let i = 1; i < xCoords.length - 1; i++) {
         const axisLbl = colName(i);
         for (let j = 0; j < yCoords.length - 1; j++) {
           const key = `BV_${axisLbl}_${j + 1}${j + 2}`;
@@ -304,8 +306,8 @@
         label: `TREMIE ${f2(openW)}x${f2(openH)}`
       };
 
-      const outerX1 = xMin - extW, outerX2 = xMax + extW;
-      const outerY1 = yMin - extW, outerY2 = yMax + extW;
+      const outerX1 = xMin, outerX2 = xMax;
+      const outerY1 = yMin, outerY2 = yMax;
 
       return {
         xCoords, yCoords, xMin, xMax, yMin, yMax, outerX1, outerX2, outerY1, outerY2,
@@ -327,8 +329,8 @@
       const svg = $("svg");
       const w = Math.max(m.outerX2 - m.outerX1, 1);
       const h = Math.max(m.outerY2 - m.outerY1, 1);
-      const scale = Math.min(590 / w, 240 / h);
-      const ox = 120, oy = 345;
+      const scale = Math.min(580 / w, 235 / h);
+      const ox = 125, oy = 345;
       const tx = x => ox + (x - m.xMin) * scale;
       const ty = y => oy - (y - m.yMin) * scale;
 
@@ -385,13 +387,27 @@
       if (showDims) {
         const ySeg = ty(m.outerY2) - 14;
         const yTot = ty(m.outerY2) - 28;
+        const yBot = ty(m.outerY1) + 20;
         g += `<line x1="${tx(m.xMin)}" y1="${ySeg}" x2="${tx(m.xMax)}" y2="${ySeg}" stroke="#e2e8f0" stroke-width="0.9"/>`;
         g += `<line x1="${tx(m.xMin)}" y1="${yTot}" x2="${tx(m.xMax)}" y2="${yTot}" stroke="#e2e8f0" stroke-width="0.9"/>`;
+        g += `<line x1="${tx(m.xMin)}" y1="${yBot}" x2="${tx(m.xMax)}" y2="${yBot}" stroke="#e2e8f0" stroke-width="0.9"/>`;
         for (let i = 0; i < m.xCoords.length - 1; i++) {
           const a = m.xCoords[i], b = m.xCoords[i + 1];
           g += `<text x="${(tx(a) + tx(b)) / 2}" y="${ySeg - 4}" fill="#e2e8f0" font-size="8" text-anchor="middle">${f2(b - a)}</text>`;
         }
         g += `<text x="${(tx(m.xMin) + tx(m.xMax)) / 2}" y="${yTot - 4}" fill="#f8fafc" font-size="8.5" font-weight="700" text-anchor="middle">Total: ${f2(m.xMax - m.xMin)}</text>`;
+        g += `<text x="${(tx(m.xMin) + tx(m.xMax)) / 2}" y="${yBot + 11}" fill="#f8fafc" font-size="8.5" font-weight="700" text-anchor="middle">Total: ${f2(m.xMax - m.xMin)}</text>`;
+
+        const xLeft = tx(m.outerX1) - 18;
+        const xRight = tx(m.outerX2) + 18;
+        g += `<line x1="${xLeft}" y1="${ty(m.yMin)}" x2="${xLeft}" y2="${ty(m.yMax)}" stroke="#e2e8f0" stroke-width="0.9"/>`;
+        g += `<line x1="${xRight}" y1="${ty(m.yMin)}" x2="${xRight}" y2="${ty(m.yMax)}" stroke="#e2e8f0" stroke-width="0.9"/>`;
+        for (let j = 0; j < m.yCoords.length - 1; j++) {
+          const a = m.yCoords[j], b = m.yCoords[j + 1];
+          const midY = (ty(a) + ty(b)) / 2;
+          g += `<text x="${xLeft - 4}" y="${midY}" fill="#e2e8f0" font-size="8" text-anchor="end" dominant-baseline="central">${f2(b - a)}</text>`;
+        }
+        g += `<text x="${xRight + 4}" y="${(ty(m.yMin) + ty(m.yMax)) / 2}" fill="#f8fafc" font-size="8.5" font-weight="700" text-anchor="start" dominant-baseline="central">${f2(m.yMax - m.yMin)}</text>`;
       }
       svg.innerHTML = g;
 
@@ -452,21 +468,17 @@
       if (showDims) {
         body += `  (setvar "CLAYER" "COTATIONS")\n`;
         const d1 = 1.15, d2 = 1.95;
-        // X partiel & total (Nord)
         for (let i = 0; i < m.xCoords.length - 1; i++) {
           const a = m.xCoords[i], b = m.xCoords[i + 1], mid = (a + b) / 2;
           body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(a)} ${f2(m.outerY2)} 0.0) (list ${f2(b)} ${f2(m.outerY2)} 0.0) (list ${f2(mid)} ${f2(m.outerY2 + d1)} 0.0))))\n`;
         }
         body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.xMin)} ${f2(m.outerY2)} 0.0) (list ${f2(m.xMax)} ${f2(m.outerY2)} 0.0) (list ${f2((m.xMin + m.xMax) / 2)} ${f2(m.outerY2 + d2)} 0.0))))\n`;
-        // X total (Sud)
         body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.xMin)} ${f2(m.outerY1)} 0.0) (list ${f2(m.xMax)} ${f2(m.outerY1)} 0.0) (list ${f2((m.xMin + m.xMax) / 2)} ${f2(m.outerY1 - d2)} 0.0))))\n`;
-        // Y partiel & total (Ouest)
         for (let j = 0; j < m.yCoords.length - 1; j++) {
           const a = m.yCoords[j], b = m.yCoords[j + 1], mid = (a + b) / 2;
           body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.outerX1)} ${f2(a)} 0.0) (list ${f2(m.outerX1)} ${f2(b)} 0.0) (list ${f2(m.outerX1 - d1)} ${f2(mid)} 0.0))))\n`;
         }
         body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.outerX1)} ${f2(m.yMin)} 0.0) (list ${f2(m.outerX1)} ${f2(m.yMax)} 0.0) (list ${f2(m.outerX1 - d2)} ${f2((m.yMin + m.yMax) / 2)} 0.0))))\n`;
-        // Y total (Est)
         body += `  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list ${f2(m.outerX2)} ${f2(m.yMin)} 0.0) (list ${f2(m.outerX2)} ${f2(m.yMax)} 0.0) (list ${f2(m.outerX2 + d2)} ${f2((m.yMin + m.yMax) / 2)} 0.0))))\n`;
       }
 
