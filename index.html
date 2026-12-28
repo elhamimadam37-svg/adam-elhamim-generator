@@ -97,7 +97,7 @@
     <div class="top">
       <div>
         <h1>Générateur AutoLISP — AutoCAD 2024</h1>
-        <div class="sub">Semelles continues SJ sans ligne centrale • Axes en pointillés • Cotations complètes</div>
+        <div class="sub">Axes continus pointillés + bulles • Semelles S &amp; SJ unifiées • Cotations propres</div>
       </div>
       <div class="tabs">
         <button class="tab active" data-mode="FOND">Plan de Fondation</button>
@@ -286,7 +286,7 @@
       return { sx, sy };
     }
 
-    function mergeTouchingRects(rects, tol = 0.02) {
+    function mergeTouchingRects(rects, tol = 0.05) {
       const n = rects.length;
       const visited = new Array(n).fill(false);
       const groups = [];
@@ -319,19 +319,17 @@
       return groups;
     }
 
-    // Union exacte des bords de rectangles (suppression des arêtes intérieures partagées)
     function unionRectsToPolygons(rects, eps = 1e-3) {
       const snap = v => Math.round(v / eps) * eps;
       const edges = [];
       for (const r of rects) {
         const x1 = snap(r.x1), y1 = snap(r.y1), x2 = snap(r.x2), y2 = snap(r.y2);
-        edges.push({ x1, y1, x2, y2: y1, dir: "H", side: "B" });
-        edges.push({ x1: x2, y1, x2, y2, dir: "V", side: "R" });
-        edges.push({ x1: x2, y1: y2, x2: x1, y2, dir: "H", side: "T" });
-        edges.push({ x1, y1: y2, x2: x1, y2: y1, dir: "V", side: "L" });
+        edges.push({ x1, y1, x2, y2: y1, dir: "H" });
+        edges.push({ x1: x2, y1, x2, y2, dir: "V" });
+        edges.push({ x1: x2, y1: y2, x2: x1, y2, dir: "H" });
+        edges.push({ x1, y1: y2, x2: x1, y2: y1, dir: "V" });
       }
 
-      // Découpage des arêtes aux intersections et annulation des arêtes opposées
       const xs = Array.from(new Set(edges.flatMap(e => [e.x1, e.x2]))).sort((a, b) => a - b);
       const ys = Array.from(new Set(edges.flatMap(e => [e.y1, e.y2]))).sort((a, b) => a - b);
 
@@ -340,11 +338,8 @@
         if (Math.abs(ax - bx) < eps && Math.abs(ay - by) < eps) return;
         const key = `${ax.toFixed(3)},${ay.toFixed(3)}->${bx.toFixed(3)},${by.toFixed(3)}`;
         const rev = `${bx.toFixed(3)},${by.toFixed(3)}->${ax.toFixed(3)},${ay.toFixed(3)}`;
-        if (segMap.has(rev)) {
-          segMap.delete(rev);
-        } else {
-          segMap.set(key, { x1: ax, y1: ay, x2: bx, y2: by });
-        }
+        if (segMap.has(rev)) segMap.delete(rev);
+        else segMap.set(key, { x1: ax, y1: ay, x2: bx, y2: by });
       };
 
       for (const e of edges) {
@@ -551,19 +546,18 @@
             const lgTag = `${lgName}<${fmt2(lgW)}*${fmt2(lgH)}>`;
             body += `  (draw-rect "LONGRINES" ${colCenters[i].toFixed(3)} ${(y - lgW / 2).toFixed(3)} ${colCenters[i + 1].toFixed(3)} ${(y + lgW / 2).toFixed(3)})\n`;
             if (tags) {
-              emitTag((colCenters[i] + colCenters[i + 1]) / 2, y + lgW / 2 + 0.22, lgTag, 0.12, "LONGRINES", 4, 0, "#38bdf8", 7.5, 3);
+              emitTag((colCenters[i] + colCenters[i + 1]) / 2, y + lgW / 2 + 0.24, lgTag, 0.12, "LONGRINES", 4, 0, "#38bdf8", 7.5, 3);
             }
             svgItems.lg.push({ key: segKey, x1: colCenters[i], y1: y - lgW / 2, x2: colCenters[i + 1], y2: y + lgW / 2, label: lgTag });
           }
         }
 
         for (let i = 1; i < xCoords.length - 1; i++) {
-          const axisX = i + 1;
           const colLbl = axisColLabel(i);
-          const lgName = resolveAxisLGName(`LG${axisX}`, customMap);
+          const lgName = resolveAxisLGName(`LG${colLbl}`, customMap);
           for (let j = 0; j < yCoords.length - 1; j++) {
-            const segKey = `VY_X${axisX}_${j + 1}-${j + 2}`;
-            const labelShort = `LG${axisX}/${colLbl} (${j + 1}-${j + 2})`;
+            const segKey = `VY_${colLbl}_${j + 1}-${j + 2}`;
+            const labelShort = `LG${colLbl} (${j + 1}-${j + 2})`;
             lgSegmentsMeta.push({ key: segKey, labelShort });
             if (disabledLGSeg.has(segKey)) continue;
 
@@ -571,7 +565,7 @@
             const lgTag = `${lgName}<${fmt2(lgW)}*${fmt2(lgH)}>`;
             body += `  (draw-rect "LONGRINES" ${(x - lgH / 2).toFixed(3)} ${rowCenters[j].toFixed(3)} ${(x + lgH / 2).toFixed(3)} ${rowCenters[j + 1].toFixed(3)})\n`;
             if (tags) {
-              emitTag(x + lgH / 2 + 0.26, (rowCenters[j] + rowCenters[j + 1]) / 2, lgTag, 0.12, "LONGRINES", 4, 90, "#38bdf8", 7.5, 3);
+              emitTag(x + lgH / 2 + 0.28, (rowCenters[j] + rowCenters[j + 1]) / 2, lgTag, 0.12, "LONGRINES", 4, 90, "#38bdf8", 7.5, 3);
             }
             svgItems.lg.push({ key: segKey, x1: x - lgH / 2, y1: rowCenters[j], x2: x + lgH / 2, y2: rowCenters[j + 1], label: lgTag });
           }
@@ -600,23 +594,23 @@
 
             body += `  (draw-pot ${(px - potB / 2).toFixed(3)} ${(py - potH / 2).toFixed(3)} ${(px + potB / 2).toFixed(3)} ${(py + potH / 2).toFixed(3)} ${solid ? "T" : "nil"})\n`;
             if (tags) {
-              emitTag(px, py - potH / 2 - 0.16, pTag, 0.10, "POTEAUX", 1, 0, "#fca5a5", 7, 1);
+              emitTag(px, py - potH / 2 - 0.18, pTag, 0.10, "POTEAUX", 1, 0, "#fca5a5", 7, 1);
             }
             svgItems.poteaux.push({ nodeId, x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pTag });
           }
         }
 
         if (useContinue) {
-          const groups = mergeTouchingRects(activeSemRects, 0.02);
+          const groups = mergeTouchingRects(activeSemRects, 0.05);
           for (const g of groups) {
             if (g.members.length === 1) {
               const m = g.members[0];
               body += `  (draw-rect "SEMELLES" ${m.x1.toFixed(3)} ${m.y1.toFixed(3)} ${m.x2.toFixed(3)} ${m.y2.toFixed(3)})\n`;
               if (tags) {
-                if (m.isRight) emitTag(m.x2 + 0.30, (m.y1 + m.y2) / 2, m.label, 0.12, "SEMELLES", 2, 90, "#facc15", 7.5, 4);
-                else if (m.isLeft) emitTag(m.x1 - 0.30, (m.y1 + m.y2) / 2, m.label, 0.12, "SEMELLES", 2, 90, "#facc15", 7.5, 4);
-                else if (m.isBottom) emitTag(m.sx, m.y1 - 0.28, m.label, 0.12, "SEMELLES", 2, 0, "#facc15", 7.5, 4);
-                else emitTag(m.sx, m.y2 + 0.28, m.label, 0.12, "SEMELLES", 2, 0, "#facc15", 7.5, 4);
+                if (m.isRight) emitTag(m.x2 + 0.32, (m.y1 + m.y2) / 2, m.label, 0.12, "SEMELLES", 2, 90, "#facc15", 7.5, 4);
+                else if (m.isLeft) emitTag(m.x1 - 0.32, (m.y1 + m.y2) / 2, m.label, 0.12, "SEMELLES", 2, 90, "#facc15", 7.5, 4);
+                else if (m.isBottom) emitTag(m.sx, m.y1 - 0.30, m.label, 0.12, "SEMELLES", 2, 0, "#facc15", 7.5, 4);
+                else emitTag(m.sx, m.y2 + 0.30, m.label, 0.12, "SEMELLES", 2, 0, "#facc15", 7.5, 4);
               }
               svgItems.semelles.push(m);
             } else {
@@ -645,7 +639,7 @@
               }
 
               if (tags) {
-                const ty = g.members.some(m => m.isBottom) ? g.y1 - 0.30 : (g.members.some(m => m.isTop) ? g.y2 + 0.30 : cy);
+                const ty = g.members.some(m => m.isBottom) ? g.y1 - 0.32 : (g.members.some(m => m.isTop) ? g.y2 + 0.32 : cy);
                 emitTag(cx, ty, sjTag, 0.13, "SEMELLES", 2, rot, "#fde047", 8, 4);
               }
             }
@@ -653,7 +647,7 @@
         } else {
           for (const m of activeSemRects) {
             body += `  (draw-rect "SEMELLES" ${m.x1.toFixed(3)} ${m.y1.toFixed(3)} ${m.x2.toFixed(3)} ${m.y2.toFixed(3)})\n`;
-            if (tags) emitTag(m.sx, m.y1 - 0.28, m.label, 0.12, "SEMELLES", 2, 0, "#facc15", 7.5, 4);
+            if (tags) emitTag(m.sx, m.y1 - 0.30, m.label, 0.12, "SEMELLES", 2, 0, "#facc15", 7.5, 4);
             svgItems.semelles.push(m);
           }
         }
@@ -692,7 +686,7 @@
             const lgTag = `${lgName}<${fmt2(pInt)}*${fmt2(len)}>`;
             body += `  (draw-rect "LONGRINES" ${colCenters[i].toFixed(3)} ${(y - pInt / 2).toFixed(3)} ${colCenters[i + 1].toFixed(3)} ${(y + pInt / 2).toFixed(3)})\n`;
             if (tags) {
-              emitTag((colCenters[i] + colCenters[i + 1]) / 2, y + pInt / 2 + 0.22, lgTag, 0.12, "LONGRINES", 4, 0, "#38bdf8", 7.5, 3);
+              emitTag((colCenters[i] + colCenters[i + 1]) / 2, y + pInt / 2 + 0.24, lgTag, 0.12, "LONGRINES", 4, 0, "#38bdf8", 7.5, 3);
             }
             svgItems.lg.push({ key: segKey, x1: colCenters[i], y1: y - pInt / 2, x2: colCenters[i + 1], y2: y + pInt / 2, label: lgTag });
           }
@@ -706,7 +700,7 @@
             const pTag = `P<${fmt2(potB)}*${fmt2(potH)}>`;
             body += `  (draw-pot ${(px - potB / 2).toFixed(3)} ${(py - potH / 2).toFixed(3)} ${(px + potB / 2).toFixed(3)} ${(py + potH / 2).toFixed(3)} ${solid ? "T" : "nil"})\n`;
             if (tags) {
-              emitTag(px, py - potH / 2 - 0.16, pTag, 0.10, "POTEAUX", 1, 0, "#fca5a5", 7, 1);
+              emitTag(px, py - potH / 2 - 0.18, pTag, 0.10, "POTEAUX", 1, 0, "#fca5a5", 7, 1);
             }
             svgItems.poteaux.push({ nodeId, x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pTag });
           }
@@ -764,11 +758,7 @@
       const lsp = `(defun c:${cmd} (/ ensure-linetype ensure-layer draw-rect draw-poly draw-pot add-txt add-circle old-os x-list y-list ax-x ax-y ext-pad bub-r x-min x-max y-min y-max i j)
   (defun ensure-linetype (ltname)
     (if (not (tblsearch "LTYPE" ltname))
-      (progn
-        (vl-catch-all-apply '(lambda () (command "_.LINETYPE" "_Load" ltname "acad.lin" "")))
-        (if (not (tblsearch "LTYPE" ltname))
-          (entmake (list '(0 . "LTYPE") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLinetypeTableRecord")
-            (cons 2 ltname) '(70 . 0) '(3 . "Dashed _ _ _") '(72 . 65) '(73 . 2) '(40 . 0.6) '(49 . 0.4) '(49 . -0.2)))))))
+      (vl-catch-all-apply '(lambda () (command "_.LINETYPE" "_Load" ltname "acad.lin" "")))))
   (defun ensure-layer (name col lt)
     (if (not (tblsearch "LAYER" name))
       (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord") (cons 2 name) '(70 . 0) (cons 62 col) (cons 6 lt)))))
