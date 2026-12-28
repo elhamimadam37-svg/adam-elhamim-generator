@@ -71,11 +71,14 @@
     }
     svg { width: 100%; height: 430px; }
     .hit { cursor: pointer; }
-    .toggle-panel { display: grid; gap: 8px; }
+    .toggle-panel {
+      display: grid; gap: 10px;
+      background: #0b1224; border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
     .toggle-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .toggle-title { font-size: 11px; color: var(--muted); font-weight: 700; min-width: 72px; }
+    .toggle-title { font-size: 11px; color: var(--accent); font-weight: 700; min-width: 90px; }
     .chip {
-      border: 1px solid var(--border); background: #0f172a; color: #e2e8f0;
+      border: 1px solid var(--border); background: #14203b; color: #e2e8f0;
       padding: 5px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;
     }
     .chip.off {
@@ -94,7 +97,7 @@
     <div class="top">
       <div>
         <h1>Générateur AutoLISP — AutoCAD 2024</h1>
-        <div class="sub">Contrôle rapide par clic (P, CH, LG) • Axes pointillés • Cotations fines • Noms groupés liés au calque</div>
+        <div class="sub">Clique sur un bouton (S, P, CH, LG) pour l'éteindre/allumer • Axes pointillés • Cotations fines</div>
       </div>
       <div class="tabs">
         <button class="tab active" data-mode="FOND">Plan de Fondation</button>
@@ -202,6 +205,7 @@
           <div class="preview-box">
             <svg id="svg" viewBox="0 0 800 440"></svg>
           </div>
+          <div class="sec">Éteindre / Allumer les éléments (1 clic)</div>
           <div class="toggle-panel" id="togglePanel"></div>
         </div>
         <div class="card">
@@ -215,6 +219,7 @@
   <script>
     const $ = id => document.getElementById(id);
     let mode = "FOND";
+    const disabledSem = new Set();
     const disabledPot = new Set();
     const disabledCH = new Set();
     const disabledLG = new Set();
@@ -281,24 +286,26 @@
       buildLisp();
     }
 
-    function renderTogglePanel(xCoords, yCoords, lgKeys, chKeys) {
+    function renderTogglePanel(nodeIds, lgKeys, chKeys) {
       const panel = $("togglePanel");
-      const potChips = [];
-      for (let i = 0; i < xCoords.length; i++) {
-        for (let j = 0; j < yCoords.length; j++) {
-          const id = `${axisColLabel(i)}${j + 1}`;
-          potChips.push(`<button type="button" class="chip ${disabledPot.has(id) ? "off" : ""}" data-toggle-pot="${id}">${id}</button>`);
-        }
-      }
-      const chChips = chKeys.map(k => `<button type="button" class="chip ${disabledCH.has(k) ? "off" : ""}" data-toggle-ch="${k}">CH ${k}</button>`);
-      const lgChips = lgKeys.map(k => `<button type="button" class="chip ${disabledLG.has(k) ? "off" : ""}" data-toggle-lg="${k}">LG ${k}</button>`);
+      const semRow = mode === "FOND"
+        ? `<div class="toggle-row"><span class="toggle-title">Semelles (S) :</span>${
+            nodeIds.map(id => `<button type="button" class="chip ${disabledSem.has(id) ? "off" : ""}" data-toggle-sem="${id}">S_${id}</button>`).join("")
+          }</div>`
+        : "";
+      const potRow = `<div class="toggle-row"><span class="toggle-title">Poteaux (P) :</span>${
+        nodeIds.map(id => `<button type="button" class="chip ${disabledPot.has(id) ? "off" : ""}" data-toggle-pot="${id}">${id}</button>`).join("")
+      }</div>`;
+      const chRow = `<div class="toggle-row"><span class="toggle-title">Chaînage :</span>${
+        chKeys.map(k => `<button type="button" class="chip ${disabledCH.has(k) ? "off" : ""}" data-toggle-ch="${k}">CH ${k}</button>`).join("")
+      }</div>`;
+      const lgRow = `<div class="toggle-row"><span class="toggle-title">Longrines :</span>${
+        lgKeys.map(k => `<button type="button" class="chip ${disabledLG.has(k) ? "off" : ""}" data-toggle-lg="${k}">LG ${k}</button>`).join("")
+      }</div>`;
 
-      panel.innerHTML = `
-        <div class="toggle-row"><span class="toggle-title">Poteaux :</span>${potChips.join("")}</div>
-        <div class="toggle-row"><span class="toggle-title">Chaînage :</span>${chChips.join("")}</div>
-        <div class="toggle-row"><span class="toggle-title">Longrines :</span>${lgChips.join("")}</div>
-      `;
+      panel.innerHTML = semRow + potRow + chRow + lgRow;
 
+      panel.querySelectorAll("[data-toggle-sem]").forEach(b => b.addEventListener("click", () => toggleSet(disabledSem, b.dataset.toggleSem)));
       panel.querySelectorAll("[data-toggle-pot]").forEach(b => b.addEventListener("click", () => toggleSet(disabledPot, b.dataset.togglePot)));
       panel.querySelectorAll("[data-toggle-ch]").forEach(b => b.addEventListener("click", () => toggleSet(disabledCH, b.dataset.toggleCh)));
       panel.querySelectorAll("[data-toggle-lg]").forEach(b => b.addEventListener("click", () => toggleSet(disabledLG, b.dataset.toggleLg)));
@@ -352,6 +359,12 @@
 `;
 
       const svgItems = { semelles: [], poteaux: [], ch: [], lg: [] };
+      const nodeIds = [];
+      for (let i = 0; i < xCoords.length; i++) {
+        for (let j = 0; j < yCoords.length; j++) {
+          nodeIds.push(`${axisColLabel(i)}${j + 1}`);
+        }
+      }
       const lgKeysSet = new Set();
       const chKeys = mode === "FOND" ? ["N", "S", "W", "E"] : ["EXT"];
 
@@ -426,8 +439,6 @@
           for (let j = 0; j < yCoords.length; j++) {
             const x = xCoords[i], y = yCoords[j];
             const nodeId = `${axisColLabel(i)}${j + 1}`;
-            if (disabledPot.has(nodeId)) continue;
-
             const { px, py } = getPoteauPos(x, y, xMin, xMax, yMin, yMax, potB, potH);
             const { sx, sy } = getSemellePos(x, y, px, py, xMin, xMax, yMin, yMax, semW, semL, isEx);
 
@@ -438,16 +449,21 @@
             const pName = getPName(`P_${fmt2(potB)}_${fmt2(potH)}`);
             const pLabel = `${pName}(${fmt2(potB)}*${fmt2(potH)})`;
 
-            body += `  (draw-rect "SEMELLES" ${(sx - semW / 2).toFixed(3)} ${(sy - semL / 2).toFixed(3)} ${(sx + semW / 2).toFixed(3)} ${(sy + semL / 2).toFixed(3)})\n`;
-            body += `  (draw-pot ${(px - potB / 2).toFixed(3)} ${(py - potH / 2).toFixed(3)} ${(px + potB / 2).toFixed(3)} ${(py + potH / 2).toFixed(3)} ${solid ? "T" : "nil"})\n`;
-
-            if (tags) {
-              body += `  (add-txt ${sx.toFixed(2)} ${(sy - semL / 2 - 0.24).toFixed(2)} "${escLisp(sLabel)}" 0.14 "SEMELLES" 2)\n`;
-              body += `  (add-txt ${px.toFixed(2)} ${(py + potH / 2 + 0.22).toFixed(2)} "${escLisp(pLabel)}" 0.13 "POTEAUX" 1)\n`;
+            if (!disabledSem.has(nodeId)) {
+              body += `  (draw-rect "SEMELLES" ${(sx - semW / 2).toFixed(3)} ${(sy - semL / 2).toFixed(3)} ${(sx + semW / 2).toFixed(3)} ${(sy + semL / 2).toFixed(3)})\n`;
+              if (tags) {
+                body += `  (add-txt ${sx.toFixed(2)} ${(sy - semL / 2 - 0.24).toFixed(2)} "${escLisp(sLabel)}" 0.14 "SEMELLES" 2)\n`;
+              }
+              svgItems.semelles.push({ nodeId, x1: sx - semW / 2, y1: sy - semL / 2, x2: sx + semW / 2, y2: sy + semL / 2, label: sLabel });
             }
 
-            svgItems.semelles.push({ nodeId, x1: sx - semW / 2, y1: sy - semL / 2, x2: sx + semW / 2, y2: sy + semL / 2, label: sLabel });
-            svgItems.poteaux.push({ nodeId, x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pLabel });
+            if (!disabledPot.has(nodeId)) {
+              body += `  (draw-pot ${(px - potB / 2).toFixed(3)} ${(py - potH / 2).toFixed(3)} ${(px + potB / 2).toFixed(3)} ${(py + potH / 2).toFixed(3)} ${solid ? "T" : "nil"})\n`;
+              if (tags) {
+                body += `  (add-txt ${px.toFixed(2)} ${(py + potH / 2 + 0.22).toFixed(2)} "${escLisp(pLabel)}" 0.13 "POTEAUX" 1)\n`;
+              }
+              svgItems.poteaux.push({ nodeId, x1: px - potB / 2, y1: py - potH / 2, x2: px + potB / 2, y2: py + potH / 2, label: pLabel });
+            }
           }
         }
 
@@ -559,7 +575,7 @@ ${body}
 )`;
       $("out").value = lsp;
       renderSvg(xCoords, yCoords, xMin, xMax, yMin, yMax, svgItems, tags);
-      renderTogglePanel(xCoords, yCoords, Array.from(lgKeysSet), chKeys);
+      renderTogglePanel(nodeIds, Array.from(lgKeysSet), chKeys);
     }
 
     function renderSvg(xCoords, yCoords, xMin, xMax, yMin, yMax, items, showTags) {
@@ -583,7 +599,7 @@ ${body}
       }
 
       for (const r of items.semelles) {
-        g += `<rect x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="none" stroke="#facc15" stroke-width="1.2"/>`;
+        g += `<rect class="hit" data-sem="${r.nodeId}" x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="none" stroke="#facc15" stroke-width="1.2"/>`;
         if (showTags) {
           g += `<text x="${tx((r.x1 + r.x2) / 2)}" y="${ty(r.y1) + 10}" fill="#facc15" font-size="8" text-anchor="middle">${r.label}</text>`;
         }
@@ -611,6 +627,7 @@ ${body}
       }
 
       svg.innerHTML = g;
+      svg.querySelectorAll("[data-sem]").forEach(el => el.addEventListener("click", () => toggleSet(disabledSem, el.dataset.sem)));
       svg.querySelectorAll("[data-pot]").forEach(el => el.addEventListener("click", () => toggleSet(disabledPot, el.dataset.pot)));
       svg.querySelectorAll("[data-lg]").forEach(el => el.addEventListener("click", () => toggleSet(disabledLG, el.dataset.lg)));
       svg.querySelectorAll("[data-ch]").forEach(el => el.addEventListener("click", () => toggleSet(disabledCH, el.dataset.ch)));
@@ -631,6 +648,7 @@ ${body}
     $("semMode").addEventListener("change", buildLisp);
 
     $("btnResetSkip").addEventListener("click", () => {
+      disabledSem.clear();
       disabledPot.clear();
       disabledCH.clear();
       disabledLG.clear();
