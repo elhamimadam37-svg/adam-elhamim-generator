@@ -67,9 +67,9 @@
     .dot { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
     .preview-box {
       background: #070b14; border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px; min-height: 390px; display: flex; align-items: center; justify-content: center;
+      padding: 10px; min-height: 410px; display: flex; align-items: center; justify-content: center;
     }
-    svg { width: 100%; height: 430px; }
+    svg { width: 100%; height: 450px; }
     .hit { cursor: pointer; }
     .toggle-panel {
       display: grid; gap: 10px;
@@ -97,7 +97,7 @@
     <div class="top">
       <div>
         <h1>Générateur AutoLISP — AutoCAD 2024</h1>
-        <div class="sub">Axes centrés P • Semelles bleu foncé (5) unifiées SJ • Cotations fines • Zéro chevauchement</div>
+        <div class="sub">Semelles continues SJ sans ligne centrale • Axes en pointillés • Cotations complètes</div>
       </div>
       <div class="tabs">
         <button class="tab active" data-mode="FOND">Plan de Fondation</button>
@@ -196,15 +196,15 @@
         <div class="card">
           <div class="sec">Aperçu 2D (Calques &amp; couleurs dédiés)</div>
           <div class="legend">
-            <span class="leg-item"><i class="dot" style="background:#e879f9"></i>AXES (6, pointillé)</span>
-            <span class="leg-item"><i class="dot" style="background:#1d4ed8"></i>SEMELLES (5, bleu foncé S &amp; SJ)</span>
+            <span class="leg-item"><i class="dot" style="background:#e879f9"></i>AXES (6, pointillé + bulles)</span>
+            <span class="leg-item"><i class="dot" style="background:#facc15"></i>SEMELLES (2, S &amp; SJ unifiées)</span>
             <span class="leg-item"><i class="dot" style="background:#ef4444"></i>POTEAUX (1)</span>
             <span class="leg-item"><i class="dot" style="background:#22c55e"></i>CHAINAGE (3)</span>
             <span class="leg-item"><i class="dot" style="background:#38bdf8"></i>LONGRINES (4)</span>
             <span class="leg-item"><i class="dot" style="background:#e2e8f0"></i>COTATIONS (7, fin)</span>
           </div>
           <div class="preview-box">
-            <svg id="svg" viewBox="0 0 800 440"></svg>
+            <svg id="svg" viewBox="0 0 800 460"></svg>
           </div>
           <div class="sec">Éteindre / Allumer (Poteaux, Chaînage, Longrines)</div>
           <div class="toggle-panel" id="togglePanel"></div>
@@ -319,6 +319,84 @@
       return groups;
     }
 
+    // Union exacte des bords de rectangles (suppression des arêtes intérieures partagées)
+    function unionRectsToPolygons(rects, eps = 1e-3) {
+      const snap = v => Math.round(v / eps) * eps;
+      const edges = [];
+      for (const r of rects) {
+        const x1 = snap(r.x1), y1 = snap(r.y1), x2 = snap(r.x2), y2 = snap(r.y2);
+        edges.push({ x1, y1, x2, y2: y1, dir: "H", side: "B" });
+        edges.push({ x1: x2, y1, x2, y2, dir: "V", side: "R" });
+        edges.push({ x1: x2, y1: y2, x2: x1, y2, dir: "H", side: "T" });
+        edges.push({ x1, y1: y2, x2: x1, y2: y1, dir: "V", side: "L" });
+      }
+
+      // Découpage des arêtes aux intersections et annulation des arêtes opposées
+      const xs = Array.from(new Set(edges.flatMap(e => [e.x1, e.x2]))).sort((a, b) => a - b);
+      const ys = Array.from(new Set(edges.flatMap(e => [e.y1, e.y2]))).sort((a, b) => a - b);
+
+      const segMap = new Map();
+      const addSeg = (ax, ay, bx, by) => {
+        if (Math.abs(ax - bx) < eps && Math.abs(ay - by) < eps) return;
+        const key = `${ax.toFixed(3)},${ay.toFixed(3)}->${bx.toFixed(3)},${by.toFixed(3)}`;
+        const rev = `${bx.toFixed(3)},${by.toFixed(3)}->${ax.toFixed(3)},${ay.toFixed(3)}`;
+        if (segMap.has(rev)) {
+          segMap.delete(rev);
+        } else {
+          segMap.set(key, { x1: ax, y1: ay, x2: bx, y2: by });
+        }
+      };
+
+      for (const e of edges) {
+        if (e.dir === "H") {
+          const minX = Math.min(e.x1, e.x2), maxX = Math.max(e.x1, e.x2);
+          const pts = xs.filter(x => x >= minX - eps && x <= maxX + eps);
+          for (let k = 0; k < pts.length - 1; k++) {
+            if (e.x1 < e.x2) addSeg(pts[k], e.y1, pts[k + 1], e.y1);
+            else addSeg(pts[pts.length - 1 - k], e.y1, pts[pts.length - 2 - k], e.y1);
+          }
+        } else {
+          const minY = Math.min(e.y1, e.y2), maxY = Math.max(e.y1, e.y2);
+          const pts = ys.filter(y => y >= minY - eps && y <= maxY + eps);
+          for (let k = 0; k < pts.length - 1; k++) {
+            if (e.y1 < e.y2) addSeg(e.x1, pts[k], e.x1, pts[k + 1]);
+            else addSeg(e.x1, pts[pts.length - 1 - k], e.x1, pts[pts.length - 2 - k]);
+          }
+        }
+      }
+
+      const remaining = Array.from(segMap.values());
+      const used = new Array(remaining.length).fill(false);
+      const loops = [];
+
+      for (let i = 0; i < remaining.length; i++) {
+        if (used[i]) continue;
+        used[i] = true;
+        const poly = [{ x: remaining[i].x1, y: remaining[i].y1 }];
+        let curX = remaining[i].x2, curY = remaining[i].y2;
+        const startX = remaining[i].x1, startY = remaining[i].y1;
+
+        let guard = 0;
+        while ((Math.abs(curX - startX) > eps || Math.abs(curY - startY) > eps) && guard++ < 500) {
+          poly.push({ x: curX, y: curY });
+          let nextIdx = -1;
+          for (let k = 0; k < remaining.length; k++) {
+            if (used[k]) continue;
+            if (Math.abs(remaining[k].x1 - curX) < eps && Math.abs(remaining[k].y1 - curY) < eps) {
+              nextIdx = k;
+              break;
+            }
+          }
+          if (nextIdx === -1) break;
+          used[nextIdx] = true;
+          curX = remaining[nextIdx].x2;
+          curY = remaining[nextIdx].y2;
+        }
+        if (poly.length >= 4) loops.push(poly);
+      }
+      return loops;
+    }
+
     function toggleSet(set, key) {
       if (set.has(key)) set.delete(key); else set.add(key);
       buildLisp();
@@ -369,9 +447,27 @@
       const xListLisp = `'(${xCoords.map(n => n.toFixed(2)).join(" ")})`;
       const yListLisp = `'(${yCoords.map(n => n.toFixed(2)).join(" ")})`;
 
-      // Axes centrés sur les poteaux (symétrie de chaque poteau)
-      const axisXCenters = xCoords.map(x => getPoteauPos(x, yCoords[0], xMin, xMax, yMin, yMax, potB, potH).px);
-      const axisYCenters = yCoords.map(y => getPoteauPos(xCoords[0], y, xMin, xMax, yMin, yMax, potB, potH).py);
+      const colCenters = xCoords.map((x, i) => {
+        const vals = [];
+        for (let j = 0; j < yCoords.length; j++) {
+          const nodeId = `${axisColLabel(i)}${j + 1}`;
+          if (disabledPot.has(nodeId)) continue;
+          vals.push(getPoteauPos(x, yCoords[j], xMin, xMax, yMin, yMax, potB, potH).px);
+        }
+        if (!vals.length) vals.push(getPoteauPos(x, yCoords[0], xMin, xMax, yMin, yMax, potB, potH).px);
+        return vals.reduce((a, b) => a + b, 0) / vals.length;
+      });
+
+      const rowCenters = yCoords.map((y, j) => {
+        const vals = [];
+        for (let i = 0; i < xCoords.length; i++) {
+          const nodeId = `${axisColLabel(i)}${j + 1}`;
+          if (disabledPot.has(nodeId)) continue;
+          vals.push(getPoteauPos(xCoords[i], y, xMin, xMax, yMin, yMax, potB, potH).py);
+        }
+        if (!vals.length) vals.push(getPoteauPos(xCoords[0], y, xMin, xMax, yMin, yMax, potB, potH).py);
+        return vals.reduce((a, b) => a + b, 0) / vals.length;
+      });
 
       let body = `
   (setq old-os (getvar "OSMODE"))
@@ -379,9 +475,9 @@
   (setvar "LTSCALE" ${ltscale})
   (setvar "CELTSCALE" 1.0)
   (setvar "DIMDEC" ${dimdec})
-  (setvar "DIMTXT" 0.11)
-  (setvar "DIMASZ" 0.09)
-  (setvar "DIMEXE" 0.10)
+  (setvar "DIMTXT" 0.12)
+  (setvar "DIMASZ" 0.10)
+  (setvar "DIMEXE" 0.12)
   (setvar "DIMEXO" 0.08)
   (setq x-list ${xListLisp} y-list ${yListLisp})
   (setq x-min (car x-list) x-max (last x-list) y-min (car y-list) y-max (last y-list))
@@ -393,7 +489,7 @@
   (ensure-layer "COTATIONS" 7 "Continuous")
 `;
 
-      const svgItems = { semelles: [], semellesMerged: [], poteaux: [], ch: [], lg: [], labels: [], axisX: [], axisY: [] };
+      const svgItems = { semelles: [], semellesPolys: [], poteaux: [], ch: [], lg: [], labels: [], axisX: [], axisY: [] };
       const nodeIds = [];
       for (let i = 0; i < xCoords.length; i++) {
         for (let j = 0; j < yCoords.length; j++) {
@@ -421,8 +517,7 @@
         const useContinue = $("semContinue").checked;
         const vep = $("vep").checked;
 
-        // Couleur 5 = Bleu foncé (identique pour S et SJ)
-        body += `  (ensure-layer "SEMELLES" 5 "Continuous")\n`;
+        body += `  (ensure-layer "SEMELLES" 2 "Continuous")\n`;
         if (vep) body += `  (ensure-layer "ASSAINISSEMENT" 6 "Continuous")\n`;
 
         const chTag = `CH<${fmt2(chW)}*${fmt2(chH)}>`;
@@ -439,11 +534,10 @@
         for (const s of chSides) {
           if (disabledCH.has(s.key)) continue;
           body += `  (draw-rect "CHAINAGE" ${s.x1} ${s.y1} ${s.x2} ${s.y2})\n`;
-          if (tags) emitTag(s.tx, s.ty, s.label, 0.13, "CHAINAGE", 3, s.rot, "#22c55e", 8.5, 2);
+          if (tags) emitTag(s.tx, s.ty, s.label, 0.14, "CHAINAGE", 3, s.rot, "#22c55e", 8.5, 2);
           svgItems.ch.push(s);
         }
 
-        // Tronçons LG horizontaux : centrés sur l'axe Y réel (j + 1)
         for (let j = 1; j < yCoords.length - 1; j++) {
           const axisY = j + 1;
           const lgName = resolveAxisLGName(`LG${axisY}`, customMap);
@@ -453,16 +547,16 @@
             lgSegmentsMeta.push({ key: segKey, labelShort });
             if (disabledLGSeg.has(segKey)) continue;
 
-            const y = yCoords[j];
+            const y = rowCenters[j];
             const lgTag = `${lgName}<${fmt2(lgW)}*${fmt2(lgH)}>`;
-            body += `  (draw-rect "LONGRINES" ${xCoords[i]} ${(y - lgW / 2).toFixed(3)} ${xCoords[i + 1]} ${(y + lgW / 2).toFixed(3)})\n`;
+            body += `  (draw-rect "LONGRINES" ${colCenters[i].toFixed(3)} ${(y - lgW / 2).toFixed(3)} ${colCenters[i + 1].toFixed(3)} ${(y + lgW / 2).toFixed(3)})\n`;
             if (tags) {
-              emitTag((xCoords[i] + xCoords[i + 1]) / 2, y + lgW / 2 + 0.22, lgTag, 0.12, "LONGRINES", 4, 0, "#38bdf8", 7.5, 3);
+              emitTag((colCenters[i] + colCenters[i + 1]) / 2, y + lgW / 2 + 0.22, lgTag, 0.12, "LONGRINES", 4, 0, "#38bdf8", 7.5, 3);
             }
-            svgItems.lg.push({ key: segKey, x1: xCoords[i], y1: y - lgW / 2, x2: xCoords[i + 1], y2: y + lgW / 2, label: lgTag });
+            svgItems.lg.push({ key: segKey, x1: colCenters[i], y1: y - lgW / 2, x2: colCenters[i + 1], y2: y + lgW / 2, label: lgTag });
           }
         }
-        // Tronçons LG verticaux : centrés sur l'axe X réel (i + 1)
+
         for (let i = 1; i < xCoords.length - 1; i++) {
           const axisX = i + 1;
           const colLbl = axisColLabel(i);
@@ -473,13 +567,13 @@
             lgSegmentsMeta.push({ key: segKey, labelShort });
             if (disabledLGSeg.has(segKey)) continue;
 
-            const x = xCoords[i];
+            const x = colCenters[i];
             const lgTag = `${lgName}<${fmt2(lgW)}*${fmt2(lgH)}>`;
-            body += `  (draw-rect "LONGRINES" ${(x - lgH / 2).toFixed(3)} ${yCoords[j]} ${(x + lgH / 2).toFixed(3)} ${yCoords[j + 1]})\n`;
+            body += `  (draw-rect "LONGRINES" ${(x - lgH / 2).toFixed(3)} ${rowCenters[j].toFixed(3)} ${(x + lgH / 2).toFixed(3)} ${rowCenters[j + 1].toFixed(3)})\n`;
             if (tags) {
-              emitTag(x + lgH / 2 + 0.26, (yCoords[j] + yCoords[j + 1]) / 2, lgTag, 0.12, "LONGRINES", 4, 90, "#38bdf8", 7.5, 3);
+              emitTag(x + lgH / 2 + 0.26, (rowCenters[j] + rowCenters[j + 1]) / 2, lgTag, 0.12, "LONGRINES", 4, 90, "#38bdf8", 7.5, 3);
             }
-            svgItems.lg.push({ key: segKey, x1: x - lgH / 2, y1: yCoords[j], x2: x + lgH / 2, y2: yCoords[j + 1], label: lgTag });
+            svgItems.lg.push({ key: segKey, x1: x - lgH / 2, y1: rowCenters[j], x2: x + lgH / 2, y2: rowCenters[j + 1], label: lgTag });
           }
         }
 
@@ -519,18 +613,14 @@
               const m = g.members[0];
               body += `  (draw-rect "SEMELLES" ${m.x1.toFixed(3)} ${m.y1.toFixed(3)} ${m.x2.toFixed(3)} ${m.y2.toFixed(3)})\n`;
               if (tags) {
-                if (m.isRight) emitTag(m.x2 + 0.28, (m.y1 + m.y2) / 2, m.label, 0.11, "SEMELLES", 5, 90, "#60a5fa", 7.5, 4);
-                else if (m.isLeft) emitTag(m.x1 - 0.28, (m.y1 + m.y2) / 2, m.label, 0.11, "SEMELLES", 5, 90, "#60a5fa", 7.5, 4);
-                else if (m.isBottom) emitTag(m.sx, m.y1 - 0.26, m.label, 0.11, "SEMELLES", 5, 0, "#60a5fa", 7.5, 4);
-                else emitTag(m.sx, m.y2 + 0.26, m.label, 0.11, "SEMELLES", 5, 0, "#60a5fa", 7.5, 4);
+                if (m.isRight) emitTag(m.x2 + 0.30, (m.y1 + m.y2) / 2, m.label, 0.12, "SEMELLES", 2, 90, "#facc15", 7.5, 4);
+                else if (m.isLeft) emitTag(m.x1 - 0.30, (m.y1 + m.y2) / 2, m.label, 0.12, "SEMELLES", 2, 90, "#facc15", 7.5, 4);
+                else if (m.isBottom) emitTag(m.sx, m.y1 - 0.28, m.label, 0.12, "SEMELLES", 2, 0, "#facc15", 7.5, 4);
+                else emitTag(m.sx, m.y2 + 0.28, m.label, 0.12, "SEMELLES", 2, 0, "#facc15", 7.5, 4);
               }
               svgItems.semelles.push(m);
             } else {
-              // Semelle jumelée SJ : union propre sans lignes intérieures qui se croisent
-              const coordsList = g.members.map(m =>
-                `(${m.x1.toFixed(3)} ${m.y1.toFixed(3)} ${m.x2.toFixed(3)} ${m.y2.toFixed(3)})`
-              ).join(" ");
-              body += `  (merge-semelles-clean "SEMELLES" (list ${coordsList}))\n`;
+              const polys = unionRectsToPolygons(g.members);
               const lenW = g.x2 - g.x1;
               const lenL = g.y2 - g.y1;
               const sjName = getSJName(`SJ_${fmt2(lenW)}_${fmt2(lenL)}`);
@@ -538,22 +628,32 @@
               const cx = (g.x1 + g.x2) / 2;
               const cy = (g.y1 + g.y2) / 2;
               const rot = lenL > lenW * 1.15 ? 90 : 0;
-              if (tags) {
-                const ty = g.members.some(m => m.isBottom) ? g.y1 - 0.28 : (g.members.some(m => m.isTop) ? g.y2 + 0.28 : cy);
-                emitTag(cx, ty, sjTag, 0.12, "SEMELLES", 5, rot, "#60a5fa", 8, 4);
+
+              if (polys.length > 0) {
+                for (const poly of polys) {
+                  const ptsLisp = poly.map(p => `'(${p.x.toFixed(3)} ${p.y.toFixed(3)})`).join(" ");
+                  body += `  (draw-poly "SEMELLES" (list ${ptsLisp}))\n`;
+                  svgItems.semellesPolys.push({ poly, nodeIds: g.members.map(m => m.nodeId), label: sjTag });
+                }
+              } else {
+                body += `  (draw-rect "SEMELLES" ${g.x1.toFixed(3)} ${g.y1.toFixed(3)} ${g.x2.toFixed(3)} ${g.y2.toFixed(3)})\n`;
+                svgItems.semellesPolys.push({
+                  poly: [{ x: g.x1, y: g.y1 }, { x: g.x2, y: g.y1 }, { x: g.x2, y: g.y2 }, { x: g.x1, y: g.y2 }],
+                  nodeIds: g.members.map(m => m.nodeId),
+                  label: sjTag
+                });
               }
-              svgItems.semellesMerged.push({
-                nodeIds: g.members.map(m => m.nodeId),
-                x1: g.x1, y1: g.y1, x2: g.x2, y2: g.y2,
-                members: g.members,
-                label: sjTag
-              });
+
+              if (tags) {
+                const ty = g.members.some(m => m.isBottom) ? g.y1 - 0.30 : (g.members.some(m => m.isTop) ? g.y2 + 0.30 : cy);
+                emitTag(cx, ty, sjTag, 0.13, "SEMELLES", 2, rot, "#fde047", 8, 4);
+              }
             }
           }
         } else {
           for (const m of activeSemRects) {
             body += `  (draw-rect "SEMELLES" ${m.x1.toFixed(3)} ${m.y1.toFixed(3)} ${m.x2.toFixed(3)} ${m.y2.toFixed(3)})\n`;
-            if (tags) emitTag(m.sx, m.y1 - 0.26, m.label, 0.11, "SEMELLES", 5, 0, "#60a5fa", 7.5, 4);
+            if (tags) emitTag(m.sx, m.y1 - 0.28, m.label, 0.12, "SEMELLES", 2, 0, "#facc15", 7.5, 4);
             svgItems.semelles.push(m);
           }
         }
@@ -574,7 +674,7 @@
         if (!disabledCH.has("EXT")) {
           body += `  (draw-rect "CHAINAGE" x-min y-min x-max y-max)\n`;
           body += `  (draw-rect "CHAINAGE" (+ x-min ${pExt}) (+ y-min ${pExt}) (- x-max ${pExt}) (- y-max ${pExt}))\n`;
-          if (tags) emitTag((xMin + xMax) / 2, yMax - pExt / 2, chTag, 0.13, "CHAINAGE", 3, 0, "#22c55e", 8.5, 2);
+          if (tags) emitTag((xMin + xMax) / 2, yMax - pExt / 2, chTag, 0.14, "CHAINAGE", 3, 0, "#22c55e", 8.5, 2);
           svgItems.ch.push({ key: "EXT", x1: xMin, y1: yMin, x2: xMax, y2: yMax, label: chTag });
         }
 
@@ -587,14 +687,14 @@
             lgSegmentsMeta.push({ key: segKey, labelShort });
             if (disabledLGSeg.has(segKey)) continue;
 
-            const y = yCoords[j];
-            const len = Math.abs(xCoords[i + 1] - xCoords[i]);
+            const y = rowCenters[j];
+            const len = Math.abs(colCenters[i + 1] - colCenters[i]);
             const lgTag = `${lgName}<${fmt2(pInt)}*${fmt2(len)}>`;
-            body += `  (draw-rect "LONGRINES" ${xCoords[i]} ${(y - pInt / 2).toFixed(3)} ${xCoords[i + 1]} ${(y + pInt / 2).toFixed(3)})\n`;
+            body += `  (draw-rect "LONGRINES" ${colCenters[i].toFixed(3)} ${(y - pInt / 2).toFixed(3)} ${colCenters[i + 1].toFixed(3)} ${(y + pInt / 2).toFixed(3)})\n`;
             if (tags) {
-              emitTag((xCoords[i] + xCoords[i + 1]) / 2, y + pInt / 2 + 0.22, lgTag, 0.12, "LONGRINES", 4, 0, "#38bdf8", 7.5, 3);
+              emitTag((colCenters[i] + colCenters[i + 1]) / 2, y + pInt / 2 + 0.22, lgTag, 0.12, "LONGRINES", 4, 0, "#38bdf8", 7.5, 3);
             }
-            svgItems.lg.push({ key: segKey, x1: xCoords[i], y1: y - pInt / 2, x2: xCoords[i + 1], y2: y + pInt / 2, label: lgTag });
+            svgItems.lg.push({ key: segKey, x1: colCenters[i], y1: y - pInt / 2, x2: colCenters[i + 1], y2: y + pInt / 2, label: lgTag });
           }
         }
         for (let i = 0; i < xCoords.length; i++) {
@@ -617,25 +717,31 @@
       }
 
       if (axes) {
-        const axXList = `'(${axisXCenters.map(n => n.toFixed(3)).join(" ")})`;
-        const axYList = `'(${axisYCenters.map(n => n.toFixed(3)).join(" ")})`;
+        const axXList = `'(${colCenters.map(n => n.toFixed(3)).join(" ")})`;
+        const axYList = `'(${rowCenters.map(n => n.toFixed(3)).join(" ")})`;
+        const extPad = 2.4;
+        const bubR = 0.42;
         body += `
-  (setq ax-x ${axXList} ax-y ${axYList})
+  (setq ax-x ${axXList} ax-y ${axYList} ext-pad ${extPad} bub-r ${bubR})
   (setq i 0)
   (foreach xv ax-x
-    (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") (list 10 xv (- y-min 2.0) 0.0) (list 11 xv (+ y-max 2.0) 0.0)))
-    (add-txt xv (+ y-max 2.55) (chr (+ 65 i)) 0.26 "AXES" 6 0.0)
-    (add-txt xv (- y-min 2.55) (chr (+ 65 i)) 0.26 "AXES" 6 0.0)
+    (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") (list 10 xv (- y-min ext-pad) 0.0) (list 11 xv (+ y-max ext-pad) 0.0)))
+    (add-circle xv (+ y-max (+ ext-pad bubR)) bub-r "AXES" 6)
+    (add-txt xv (+ y-max (+ ext-pad bubR)) (chr (+ 65 i)) 0.34 "AXES" 6 0.0)
+    (add-circle xv (- y-min (+ ext-pad bubR)) bub-r "AXES" 6)
+    (add-txt xv (- y-min (+ ext-pad bubR)) (chr (+ 65 i)) 0.34 "AXES" 6 0.0)
     (setq i (1+ i)))
   (setq j 0)
   (foreach yv ax-y
-    (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") (list 10 (- x-min 2.0) yv 0.0) (list 11 (+ x-max 2.0) yv 0.0)))
-    (add-txt (- x-min 2.55) yv (itoa (1+ j)) 0.26 "AXES" 6 0.0)
-    (add-txt (+ x-max 2.55) yv (itoa (1+ j)) 0.26 "AXES" 6 0.0)
+    (entmake (list '(0 . "LINE") '(8 . "AXES") '(6 . "DASHED") (list 10 (- x-min ext-pad) yv 0.0) (list 11 (+ x-max ext-pad) yv 0.0)))
+    (add-circle (- x-min (+ ext-pad bubR)) yv bub-r "AXES" 6)
+    (add-txt (- x-min (+ ext-pad bubR)) yv (itoa (1+ j)) 0.34 "AXES" 6 0.0)
+    (add-circle (+ x-max (+ ext-pad bubR)) yv bub-r "AXES" 6)
+    (add-txt (+ x-max (+ ext-pad bubR)) yv (itoa (1+ j)) 0.34 "AXES" 6 0.0)
     (setq j (1+ j)))
 `;
-        svgItems.axisX = axisXCenters.map((x, i) => ({ x, label: axisColLabel(i) }));
-        svgItems.axisY = axisYCenters.map((y, j) => ({ y, label: String(j + 1) }));
+        svgItems.axisX = colCenters.map((x, i) => ({ x, label: axisColLabel(i) }));
+        svgItems.axisY = rowCenters.map((y, j) => ({ y, label: String(j + 1) }));
       }
 
       if (dims) {
@@ -643,16 +749,19 @@
   (setvar "CLAYER" "COTATIONS")
   (setq i 0)
   (while (< i (1- (length x-list)))
-    (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list (nth i x-list) y-min 0.0) (list (nth (1+ i) x-list) y-min 0.0) (list (/ (+ (nth i x-list) (nth (1+ i) x-list)) 2.0) (- y-min 3.2) 0.0))))
+    (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list (nth i x-list) y-max 0.0) (list (nth (1+ i) x-list) y-max 0.0) (list (/ (+ (nth i x-list) (nth (1+ i) x-list)) 2.0) (+ y-max 1.55) 0.0))))
+    (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list (nth i x-list) y-min 0.0) (list (nth (1+ i) x-list) y-min 0.0) (list (/ (+ (nth i x-list) (nth (1+ i) x-list)) 2.0) (- y-min 1.55) 0.0))))
     (setq i (1+ i)))
+  (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list x-min y-max 0.0) (list x-max y-max 0.0) (list (/ (+ x-min x-max) 2.0) (+ y-max 2.15) 0.0))))
   (setq j 0)
   (while (< j (1- (length y-list)))
-    (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list x-min (nth j y-list) 0.0) (list x-min (nth (1+ j) y-list) 0.0) (list (- x-min 3.2) (/ (+ (nth j y-list) (nth (1+ j) y-list)) 2.0) 0.0))))
+    (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list x-min (nth j y-list) 0.0) (list x-min (nth (1+ j) y-list) 0.0) (list (- x-min 1.55) (/ (+ (nth j y-list) (nth (1+ j) y-list)) 2.0) 0.0))))
+    (vl-catch-all-apply '(lambda () (command "_.DIMLINEAR" (list x-max (nth j y-list) 0.0) (list x-max (nth (1+ j) y-list) 0.0) (list (+ x-max 1.55) (/ (+ (nth j y-list) (nth (1+ j) y-list)) 2.0) 0.0))))
     (setq j (1+ j)))
 `;
       }
 
-      const lsp = `(defun c:${cmd} (/ ensure-linetype ensure-layer draw-rect draw-pot add-txt merge-semelles-clean old-os x-list y-list ax-x ax-y x-min x-max y-min y-max i j)
+      const lsp = `(defun c:${cmd} (/ ensure-linetype ensure-layer draw-rect draw-poly draw-pot add-txt add-circle old-os x-list y-list ax-x ax-y ext-pad bub-r x-min x-max y-min y-max i j)
   (defun ensure-linetype (ltname)
     (if (not (tblsearch "LTYPE" ltname))
       (progn
@@ -666,6 +775,10 @@
   (defun draw-rect (lay x1 y1 x2 y2)
     (entmake (list '(0 . "LWPOLYLINE") (cons 8 lay) '(100 . "AcDbEntity") '(100 . "AcDbPolyline") '(90 . 4) '(70 . 1)
       (cons 10 (list x1 y1)) (cons 10 (list x2 y1)) (cons 10 (list x2 y2)) (cons 10 (list x1 y2)))))
+  (defun draw-poly (lay pts / el)
+    (setq el (list '(0 . "LWPOLYLINE") (cons 8 lay) '(100 . "AcDbEntity") '(100 . "AcDbPolyline") (cons 90 (length pts)) '(70 . 1)))
+    (foreach p pts (setq el (append el (list (cons 10 p)))))
+    (entmake el))
   (defun draw-pot (x1 y1 x2 y2 is-solid)
     (if is-solid
       (entmake (list '(0 . "SOLID") '(8 . "POTEAUX") (list 10 x1 y1 0.0) (list 11 x2 y1 0.0) (list 12 x1 y2 0.0) (list 13 x2 y2 0.0)))
@@ -673,25 +786,8 @@
   (defun add-txt (x y txt h lay col rot / rad)
     (setq rad (* rot (/ pi 180.0)))
     (entmake (list '(0 . "TEXT") (cons 8 lay) (cons 62 col) (list 10 x y 0.0) (cons 40 h) (cons 50 rad) '(72 . 1) '(73 . 2) (list 11 x y 0.0) (cons 1 txt))))
-  (defun merge-semelles-clean (lay coords-list / ents ss-reg reg-main e)
-    (setq ents '())
-    (foreach r coords-list
-      (draw-rect lay (nth 0 r) (nth 1 r) (nth 2 r) (nth 3 r))
-      (setq ents (cons (entlast) ents)))
-    (if (> (length ents) 1)
-      (vl-catch-all-apply '(lambda ()
-        (setq ss-reg (ssadd))
-        (foreach e ents
-          (command "_.REGION" e "")
-          (ssadd (entlast) ss-reg))
-        (if (> (sslength ss-reg) 1)
-          (progn
-            (command "_.UNION" ss-reg "")
-            (setq reg-main (entlast))
-            (command "_.BOUNDARY" (list (/ (+ (nth 0 (car coords-list)) (nth 2 (car coords-list))) 2.0)
-                                        (/ (+ (nth 1 (car coords-list)) (nth 3 (car coords-list))) 2.0) 0.0) "")
-            (command "_.CHPROP" (entlast) "" "_LA" lay "_C" "BYLAYER" "")
-            (entdel reg-main)))))))
+  (defun add-circle (x y r lay col)
+    (entmake (list '(0 . "CIRCLE") (cons 8 lay) (cons 62 col) (list 10 x y 0.0) (cons 40 r))))
 ${body}
   (setvar "OSMODE" old-os)
   (command "_.REGEN")
@@ -706,29 +802,36 @@ ${body}
     function renderSvg(xCoords, yCoords, xMin, xMax, yMin, yMax, items, showTags) {
       const svg = $("svg");
       const w = Math.max(xMax - xMin, 1), h = Math.max(yMax - yMin, 1);
-      const scale = Math.min(620 / w, 285 / h);
-      const ox = 95, oy = 355;
+      const scale = Math.min(600 / w, 265 / h);
+      const ox = 105, oy = 355;
       const tx = x => ox + (x - xMin) * scale;
       const ty = y => oy - (y - yMin) * scale;
 
-      let g = `<rect x="0" y="0" width="800" height="440" fill="#070b14"/>`;
+      let g = `<rect x="0" y="0" width="800" height="460" fill="#070b14"/>`;
       for (const ax of items.axisX) {
-        g += `<line x1="${tx(ax.x)}" y1="28" x2="${tx(ax.x)}" y2="412" stroke="#e879f9" stroke-dasharray="5,4" stroke-width="1"/>`;
-        g += `<text x="${tx(ax.x)}" y="18" fill="#e879f9" font-size="10.5" font-weight="700" text-anchor="middle">${ax.label}</text>`;
-        g += `<text x="${tx(ax.x)}" y="428" fill="#e879f9" font-size="10.5" font-weight="700" text-anchor="middle">${ax.label}</text>`;
+        const sx = tx(ax.x);
+        g += `<line x1="${sx}" y1="30" x2="${sx}" y2="430" stroke="#e879f9" stroke-dasharray="5,4" stroke-width="1"/>`;
+        g += `<circle cx="${sx}" cy="20" r="10" fill="none" stroke="#e879f9" stroke-width="1.3"/>`;
+        g += `<text x="${sx}" y="20" fill="#e879f9" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="central">${ax.label}</text>`;
+        g += `<circle cx="${sx}" cy="440" r="10" fill="none" stroke="#e879f9" stroke-width="1.3"/>`;
+        g += `<text x="${sx}" y="440" fill="#e879f9" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="central">${ax.label}</text>`;
       }
       for (const ay of items.axisY) {
-        g += `<line x1="28" y1="${ty(ay.y)}" x2="770" y2="${ty(ay.y)}" stroke="#e879f9" stroke-dasharray="5,4" stroke-width="1"/>`;
-        g += `<text x="16" y="${ty(ay.y) + 3}" fill="#e879f9" font-size="10.5" font-weight="700" text-anchor="middle">${ay.label}</text>`;
-        g += `<text x="784" y="${ty(ay.y) + 3}" fill="#e879f9" font-size="10.5" font-weight="700" text-anchor="middle">${ay.label}</text>`;
+        const sy = ty(ay.y);
+        g += `<line x1="30" y1="${sy}" x2="770" y2="${sy}" stroke="#e879f9" stroke-dasharray="5,4" stroke-width="1"/>`;
+        g += `<circle cx="18" cy="${sy}" r="10" fill="none" stroke="#e879f9" stroke-width="1.3"/>`;
+        g += `<text x="18" y="${sy}" fill="#e879f9" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="central">${ay.label}</text>`;
+        g += `<circle cx="782" cy="${sy}" r="10" fill="none" stroke="#e879f9" stroke-width="1.3"/>`;
+        g += `<text x="782" y="${sy}" fill="#e879f9" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="central">${ay.label}</text>`;
       }
 
       for (const r of items.semelles) {
-        g += `<rect class="hit" data-pot="${r.nodeId}" x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="#1d4ed8" fill-opacity="0.18" stroke="#2563eb" stroke-width="1.6"/>`;
+        g += `<rect class="hit" data-pot="${r.nodeId}" x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="none" stroke="#facc15" stroke-width="1.5"/>`;
       }
 
-      for (const r of items.semellesMerged) {
-        g += `<rect x="${tx(r.x1)}" y="${ty(r.y2)}" width="${(r.x2 - r.x1) * scale}" height="${(r.y2 - r.y1) * scale}" fill="#1d4ed8" fill-opacity="0.22" stroke="#2563eb" stroke-width="2"/>`;
+      for (const sp of items.semellesPolys) {
+        const pts = sp.poly.map(p => `${tx(p.x)},${ty(p.y)}`).join(" ");
+        g += `<polygon points="${pts}" fill="#facc15" fill-opacity="0.14" stroke="#facc15" stroke-width="2"/>`;
       }
 
       for (const r of items.lg) {
